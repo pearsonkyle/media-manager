@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+const Decisions = lazy(() => import("./OrganizerDecisions"));
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Play, ShieldCheck, ShieldAlert, Terminal } from "lucide-react";
 import { api, cx } from "../lib";
@@ -84,7 +85,7 @@ function ApplyDialog({ plan, onClose }) {
 
 export default function Organizer() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState("report");
+  const [tab, setTab] = useState("decide");
   const [force, setForce] = useState(false);
   const [applying, setApplying] = useState(false);
   const q = useQuery({ queryKey: ["organizer"], queryFn: () => api("/api/organizer"), refetchInterval: (qq) => (qq.state.data?.state?.running ? 2000 : 30_000) });
@@ -121,7 +122,8 @@ export default function Organizer() {
             {p.missing_src > 0 && <Chip tone="warn">{p.missing_src} rows: source no longer exists</Chip>}
           </div>
           {p.conflicts.length > 0 && <div className="mb-3"><Note>This plan touches {p.conflicts.length} file(s) of downloads that are still in the pipeline (e.g. {short(p.conflicts[0].src)}). Finish or skip those first.</Note></div>}
-          <div className="mb-3"><Segmented value={tab} onChange={setTab} options={[["report", "Report"], ["deletes", `Deletions (${p.deletes.length})`], ["moves", `Moves (${p.moves_total})`]]} /></div>
+          <div className="-mx-4 mb-3 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:px-0"><Segmented value={tab} onChange={setTab} options={[["decide", "Needs a decision"], ["report", "Report"], ["deletes", `Deletions (${p.deletes.length})`], ["moves", `Moves (${p.moves_total})`]]} /></div>
+          {tab === "decide" && <Suspense fallback={<SkeletonRows n={4} />}><Decisions /></Suspense>}
           {tab === "report" && (d.report ? <Report md={d.report} /> : <Empty>No report.md yet. Run a plan.</Empty>)}
           {tab === "deletes" && (
             <div className="space-y-1 text-xs">{p.deletes.map((r, i) => <div key={i} className="break-all rounded-lg bg-zinc-900/70 px-2 py-1.5"><Chip tone={r.action === "delete_dupe" ? "bad" : "default"} className="mr-1.5">{r.action}</Chip>{short(r.src)} <span className="text-zinc-500">{r.note}</span></div>)}</div>

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx
 
-from . import store
+from . import filing, store
 from .config import CFG
 
 API = CFG["qbittorrent"]["api"].rstrip("/")
@@ -166,10 +166,56 @@ def _gone(h, t):
         c.commit()
 
 
+_trimmed = set()    # hashes whose file priorities were already set this run
+
+
+async def trim_files(t):
+    """Once a torrent's file list is known, set junk files (nfo, txt, images, samples...) to 'do not download'.
+    Only for torrents saving into the media drive's Incoming folder. Recorded in the item note."""
+    h = t["hash"]
+    if h in _trimmed or not CFG["pipeline"].get("skip_junk_files", True):
+        return
+    if not os.path.normpath(t.get("save_path") or "").startswith(os.path.normpath(CFG["paths"]["incoming"])):
+        _trimmed.add(h)
+        return
+    files = await get("/torrents/files", hash=h)
+    if not files:                       # magnet without metadata yet
+        return
+    _trimmed.add(h)
+    keep, skip = filing.wanted_files([(f.get("index", n), f["name"], f.get("size", 0)) for n, f in enumerate(files)])
+    skip = [i for i in skip if files[i].get("priority", 1) != 0]
+    if not skip:
+        return
+    await post("/torrents/filePrio", hash=h, id="|".join(map(str, skip)), priority=0)
+    names = [files[i]["name"].rsplit("/", 1)[-1] for i in skip]
+    saved = sum(files[i].get("size", 0) for i in skip)
+    store.db().execute("update items set note=? where hash=? and (note is null or note='')",
+                       (f"skipped {len(skip)} junk file(s), {saved / 2**20:.1f} MiB: {', '.join(names[:6])}"
+                        + (" …" if len(names) > 6 else ""), h))
+    store.db().commit()
+
+
+def remove_parts_file(t):
+    """libtorrent keeps the edges of skipped files in '.<hash>.parts' next to the download; drop it once done."""
+    for d in {t.get("save_path"), t.get("download_path"), CFG["paths"].get("incomplete")}:
+        if d:
+            p = Path(d) / f".{t['hash']}.parts"
+            if p.is_file():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+
+
 async def poll_once():
     lst = await torrents()
     now = {t["hash"]: t for t in lst}
     for h, t in now.items():
+        if t.get("progress", 0) < 1:
+            try:
+                await trim_files(t)
+            except Exception:
+                pass
         done = t.get("progress", 0) >= 1 or t.get("state") in UP_STATES
         _upsert(t, "downloading")
         if done:
@@ -177,6 +223,7 @@ async def poll_once():
     for h in list(_last):
         if h not in now:
             _gone(h, _last[h])
+            remove_parts_file(_last[h])
     _last.clear()
     _last.update(now)
     return lst

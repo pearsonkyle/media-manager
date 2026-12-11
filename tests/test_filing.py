@@ -298,3 +298,24 @@ def test_undo_case_only_rename(lib):
     back, problems = F.undo_moves(done, lib["stop"])
     assert back == 1 and problems == []
     assert [p.name for p in d.iterdir()] == ["film (2000).mkv"]
+
+
+def test_wanted_files_skips_junk_keeps_video_and_subs():
+    from app.filing import wanted_files
+    MB = 2**20
+    files = [(0, "Movie.2020.1080p/Movie.2020.1080p.mkv", 4000 * MB),
+             (1, "Movie.2020.1080p/Movie.2020.1080p.nfo", 1000),
+             (2, "Movie.2020.1080p/Sample/movie-sample.mkv", 50 * MB),
+             (3, "Movie.2020.1080p/Subs/2_English.srt", 80_000),
+             (4, "Movie.2020.1080p/RARBG.txt", 30),
+             (5, "Movie.2020.1080p/www.YTS.MX.jpg", 50_000),
+             (6, "Movie.2020.1080p/RARBG_DO_NOT_MIRROR.exe", 99_000),
+             (7, "Movie.2020.1080p/Featurettes/Making Of.mkv", 700 * MB)]
+    keep, skip = wanted_files(files)
+    assert keep == [0, 3, 7] and skip == [1, 2, 4, 5, 6]
+
+
+def test_wanted_files_keeps_everything_without_a_video():
+    from app.filing import wanted_files
+    files = [(0, "Show.S01/show.s01.rar", 50 * 2**20), (1, "Show.S01/show.s01.r00", 50 * 2**20), (2, "Show.S01/show.nfo", 100)]
+    assert wanted_files(files) == ([0, 1, 2], [])

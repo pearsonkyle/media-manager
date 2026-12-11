@@ -30,10 +30,12 @@ export default function SettingsPage() {
             <div key={l.url} className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div className="w-44 shrink-0 rounded-xl bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: l.qr }} />
               <div className="min-w-0 text-sm text-zinc-400">
-                <p>Scan with your phone's camera while it's on the same wifi. The link carries your access token once and then the phone remembers it.</p>
+                {acc.data.trust_lan
+                  ? <p>Open this address on any phone or tablet on your wifi: no login needed ({acc.data.lan_nets.join(", ")} is trusted). Or scan the code.</p>
+                  : <p>Scan with your phone's camera while it's on the same wifi. The link carries your access token once and then the phone remembers it.</p>}
                 <p className="mt-2 break-all font-mono text-xs text-zinc-300">{l.url}</p>
                 <Button className="mt-2" icon={Copy} onClick={() => navigator.clipboard?.writeText(l.link)}>Copy phone link</Button>
-                <p className="mt-3 text-xs text-zinc-500">Listening on {acc.data.all_interfaces ? "all interfaces" : "this computer and the wifi address"}; other devices need the token. Tip: "Add to Home Screen" gives it an app icon.</p>
+                <p className="mt-3 text-xs text-zinc-500">Listening on {acc.data.all_interfaces ? "all interfaces" : "this computer and the wifi address"}; {acc.data.trust_lan ? "devices on your wifi are let in without a token; anything else needs it." : "other devices need the token."} Tip: "Add to Home Screen" gives it an app icon.</p>
               </div>
             </div>
           ))}

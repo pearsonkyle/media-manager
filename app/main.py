@@ -102,7 +102,7 @@ def _is_local(request: Request):
 
 @app.middleware("http")
 async def auth(request: Request, call_next):
-    if _is_local(request):
+    if _is_local(request) or _from_lan(request):
         return await call_next(request)
     tok = CFG["server"]["auth_token"]
     given = request.query_params.get("token") or request.cookies.get("md_token") or \
@@ -222,6 +222,7 @@ async def access(request: Request):
         out.append(dict(url=u, link=link, qr=buf.getvalue().decode()))
     vpn, svc = await asyncio.gather(asyncio.to_thread(nordvpn_info), asyncio.to_thread(service_info))
     return dict(local=True, lan=out, config=str(config.CONFIG_FILE), all_interfaces=SERVER["all"],
+                trust_lan=bool(CFG["server"].get("trust_lan")), lan_nets=[str(n) for n in lan_nets()],
                 port=SERVER["port"], vpn=vpn, service=svc)
 
 
@@ -685,7 +686,7 @@ async def api_pipeline():
         hook = dict(error=str(e))
     counts = {r[0]: r[1] for r in store.db().execute("select state, count(*) from items group by state")}
     return dict(worker=pipeline.state, hook=hook, counts=counts, auto_apply=pipeline.AUTO_APPLY,
-                stable_seconds=pipeline.STABLE_SECS)
+                stable_seconds=pipeline.STABLE_SECS, skip_junk=bool(CFG["pipeline"].get("skip_junk_files", True)))
 
 
 @app.post("/api/pipeline/hook")
@@ -779,6 +780,32 @@ async def api_organizer():
     return await asyncio.to_thread(organizer.summary)
 
 
+@app.get("/api/organizer/decisions")
+async def api_org_decisions():
+    return await asyncio.to_thread(organizer.decisions)
+
+
+@app.post("/api/organizer/decisions/dismiss")
+async def api_org_dismiss(body: dict):
+    organizer.dismiss([str(x) for x in body.get("paths", [])], bool(body.get("on", True)))
+    return dict(ok=True)
+
+
+@app.post("/api/organizer/decisions/delete")
+async def api_org_delete(body: dict):
+    paths = [str(x) for x in body.get("paths", [])]
+    if body.get("confirm") != f"delete {len(paths)} files":
+        raise HTTPException(400, f'confirm with "delete {len(paths)} files"')
+    if organizer.state["running"]:
+        raise HTTPException(409, "the organizer is running; try again when it's done")
+    if not library.mounted():
+        raise HTTPException(409, "the media drive is not mounted")
+    try:
+        return await organizer.delete_files(paths)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
 @app.post("/api/organizer/plan")
 async def api_organizer_plan(body: dict):
     if organizer.state["running"]:
@@ -844,6 +871,37 @@ async def spa(path: str):
 
 
 # ---------------------------------------------------------------- entry
+_nets = {"ts": 0.0, "v": []}
+
+
+def lan_nets():
+    """The wifi/ethernet subnets this computer is on (e.g. 192.168.1.0/24), re-read every 30 s."""
+    if time.time() - _nets["ts"] > 30:
+        out = []
+        try:
+            res = subprocess.run(["ip", "-4", "-o", "addr", "show", "up"], capture_output=True, text=True, timeout=3)
+            for line in res.stdout.splitlines():
+                parts = line.split()
+                dev, cidr = parts[1], parts[3]
+                if dev.startswith(("wl", "en", "eth")) and ipaddress.ip_interface(cidr).ip.is_private:
+                    out.append(ipaddress.ip_interface(cidr).network)
+        except Exception:
+            pass
+        _nets.update(ts=time.time(), v=out)
+    return _nets["v"]
+
+
+def _from_lan(request):
+    """A device on the home wifi/ethernet (not docker, Tailscale or the VPN), when [server] trust_lan is on."""
+    if not CFG["server"].get("trust_lan"):
+        return False
+    try:
+        ip = ipaddress.ip_address(request.client.host)
+    except Exception:
+        return False
+    return any(ip in n for n in lan_nets())
+
+
 def lan_ips():
     """IPv4 addresses on wifi/ethernet interfaces (no docker/VPN/tailscale)."""
     out = []

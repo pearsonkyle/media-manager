@@ -316,7 +316,7 @@ function PipelinePanel() {
   const q = useQuery({ queryKey: ["pipeline"], queryFn: () => api("/api/pipeline"), refetchInterval: 10_000 });
   const inst = useMutation({ mutationFn: () => api("/api/pipeline/hook", { method: "POST", body: { confirm: true } }), onSuccess: () => qc.invalidateQueries({ queryKey: ["pipeline"] }) });
   if (!q.data) return null;
-  const { hook, worker, auto_apply, stable_seconds } = q.data;
+  const { hook, worker, auto_apply, stable_seconds, skip_junk } = q.data;
   return (
     <div>
       <h3 className="mb-1 text-sm font-semibold">Auto-filing</h3>
@@ -324,11 +324,13 @@ function PipelinePanel() {
         {hook.error ? <Chip tone="bad">{hook.error}</Chip> : hook.ours ? <Chip tone="ok"><Check size={11} />qBittorrent completion hook installed</Chip>
           : <Chip tone="warn">Completion hook not installed{hook.enabled && hook.program ? ` (another program is set: ${hook.program})` : ""}</Chip>}
         {!hook.ours && !hook.error && <Button className="px-3 py-1 text-xs" onClick={() => inst.mutate()} disabled={inst.isPending}>Install hook</Button>}
+        <Chip tone={skip_junk ? "ok" : "default"}>{skip_junk ? <><Check size={11} />Only video + subtitles are downloaded</> : "Downloads every file in a torrent"}</Chip>
         <Chip tone={worker.error ? "bad" : "ok"}>{worker.error || (worker.current ? `filing ${worker.current}` : "worker idle")}</Chip>
       </div>
       <div className="mt-1 text-xs text-zinc-500">
         Auto-apply {auto_apply ? "on" : "off"} · waits until files are unchanged for {stable_seconds}s and qBittorrent has let go.
         The dashboard also watches qBittorrent itself, so the hook is a backup for when the dashboard isn't running.
+        {skip_junk && " Samples, .nfo/.txt, images and ad clips are set to \u201cdon't download\u201d as soon as a torrent's file list arrives (RAR releases are left alone). Anything left over is deleted when the download is filed. Turn off with skip_junk_files = false in config.toml."}
       </div>
       {inst.isError && <div className="mt-2"><ErrorBox error={inst.error} /></div>}
     </div>

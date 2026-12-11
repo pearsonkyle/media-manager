@@ -59,19 +59,22 @@ const Badge = ({ n }) => (n ? <span className="ml-auto rounded-full bg-amber-500
 function Sidebar() {
   const reviewN = useReviewCount();
   return (
-    <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-white/5 bg-zinc-950 px-3 py-5 lg:flex">
-      <div className="mb-6 flex items-center gap-2 px-2 text-lg font-extrabold tracking-tight">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-zinc-950">▶</span>media
+    // tablets (md): a compact icon rail with every page; desktop (lg): the full sidebar
+    <aside className="sticky top-0 hidden h-screen w-[76px] shrink-0 flex-col overflow-y-auto border-r border-white/5 bg-zinc-950 px-1.5 py-4 scrollbar-none md:flex lg:w-56 lg:px-3 lg:py-5">
+      <div className="mb-4 flex items-center justify-center gap-2 text-lg font-extrabold tracking-tight lg:mb-6 lg:justify-start lg:px-2">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-zinc-950">▶</span><span className="hidden lg:inline">media</span>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5">
         {NAV.map(([to, label, Icon]) => (
-          <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => cx("flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
+          <NavLink key={to} to={to} end={to === "/"} title={label} className={({ isActive }) => cx(
+            "relative flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition lg:flex-row lg:gap-3 lg:px-3 lg:text-sm",
             isActive ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200")}>
-            <Icon size={18} />{label}{to === "/review" && <Badge n={reviewN} />}
+            <Icon size={20} className="lg:h-[18px] lg:w-[18px]" /><span className="max-w-full truncate">{label}</span>
+            {to === "/review" && reviewN > 0 && <><span className="hidden lg:contents"><Badge n={reviewN} /></span><i className="absolute right-3 top-1.5 h-2 w-2 rounded-full bg-amber-500 lg:hidden" /></>}
           </NavLink>
         ))}
       </nav>
-      <div className="px-2"><StatusDots /></div>
+      <div className="hidden px-2 lg:block"><StatusDots /></div>
     </aside>
   );
 }
@@ -86,7 +89,7 @@ function BottomBar() {
   return (
     <>
       {more && (
-        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setMore(false)}>
+        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden" onClick={() => setMore(false)}>
           <div className="pb-safe absolute inset-x-0 bottom-0 rounded-t-3xl bg-zinc-900 p-4 ring-1 ring-white/10" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><StatusDots /><button onClick={() => setMore(false)} className="p-1 text-zinc-400"><X /></button></div>
             <div className="grid grid-cols-3 gap-2 pb-16">
@@ -99,7 +102,7 @@ function BottomBar() {
           </div>
         </div>
       )}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-white/5 bg-zinc-950/90 backdrop-blur-xl lg:hidden">
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-white/5 bg-zinc-950/90 backdrop-blur-xl md:hidden">
         {main.map(([to, label, Icon]) => (
           <NavLink key={to} to={to} end={to === "/"} onClick={() => setMore(false)} className={({ isActive }) => cx("flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium", isActive ? "text-accent" : "text-zinc-500")}>
             <Icon size={22} />{label}
@@ -117,7 +120,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen">
       <Sidebar />
-      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-10">
+      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 md:pb-10 lg:px-8">
         <div className="mx-auto max-w-[1700px]">
           <Suspense fallback={<SkeletonRows n={6} />}>
           <Routes>

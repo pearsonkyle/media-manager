@@ -24,13 +24,13 @@ function Gaps({ c }) {
             {whole ? <Chip tone="bad">whole season ({d.aired})</Chip> : d.missing.slice(0, max).map((e) => (
               typeof e === "number" ? <Link key={e} to={torrentLink(c.title, d.season, e, c.tvmaze_id)}><Chip tone="bad" className="hover:bg-red-500/25">E{pad(e)}</Chip></Link> : <Chip key={e} tone="bad">{e}</Chip>
             ))}
-            {!whole && d.missing.length > max && <button onClick={() => setAll(true)} className="text-xs text-zinc-500 hover:text-zinc-300">+{d.missing.length - max} more</button>}
+            {!whole && d.missing.length > max && <button onClick={() => setAll(true)} className="-my-1.5 py-1.5 text-xs text-zinc-500 hover:text-zinc-300">+{d.missing.length - max} more</button>}
             {d.season !== 0 && <Link to={torrentLink(c.title, d.season, null, c.tvmaze_id)}><Chip tone="blue" className="hover:bg-sky-500/25"><Search size={11} />S{pad(d.season)}</Chip></Link>}
           </div>
         );
       })}
       {seasons.length > shown.length && (
-        <button onClick={() => setAll(true)} className="mt-1 text-xs font-medium text-accent hover:underline">Show {seasons.length - shown.length} more seasons</button>
+        <button onClick={() => setAll(true)} className="mt-1 py-1.5 text-xs font-medium text-accent hover:underline">Show {seasons.length - shown.length} more seasons</button>
       )}
       {all && seasons.length > 4 && <button onClick={() => setAll(false)} className="mt-1 text-xs text-zinc-500 hover:underline">Collapse</button>}
     </div>

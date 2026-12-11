@@ -20,8 +20,9 @@ mobile), plus the full demo reel `demo-mobile.mp4`.
     ./run.sh              # same as start.sh
 
 Open http://127.0.0.1:8765. For your phone, open **Settings** on the computer and scan the QR code (same wifi).
-Requests from anywhere but this computer need the token from config.toml (the QR link sets a cookie, so you scan
-once). Listening on 0.0.0.0 also exposes the port on other interfaces (tailscale0, docker0, nordlynx); the token
+With `trust_lan = true` in `[server]` (set in your config), phones and tablets on your home wifi get in without a
+token. Everything else (docker, Tailscale, the VPN) still needs the token from config.toml (the QR link sets a cookie,
+so you scan once). Anyone on your wifi can then use the dashboard, including deleting files. Listening on 0.0.0.0 also exposes the port on other interfaces (tailscale0, docker0, nordlynx); the token
 protects those too. A DHCP change doesn't need a restart.
 
 **NordVPN blocks LAN access** while connected with its firewall on. Settings shows a red warning when that's the
@@ -69,10 +70,17 @@ Stop/remove: `systemctl --user disable --now media-dashboard`.
 - **Upgrades**: everything below 1080p (or 720p / 4K). Movies with resolution, codec, bitrate and size; shows as
   per-season resolution bars. Search links carry the upgrade context. Hide items you're happy with. Files Plex
   hasn't analysed are read with mediainfo in the background, falling back to the resolution in the filename.
+- **Organizer → Needs a decision**: what the plan left alone, grouped (orphaned subtitles, audio tracks, unnumbered
+  episodes, extras, yearless movies, possible duplicates). Select and delete what you don't need (refuses active
+  downloads and files the plan still moves; logged to `organizer-decisions.jsonl`), or hide what you keep.
 - **Organizer**: runs `organize.py plan` (backs up the previous plan.tsv/report.md first), shows the report, every
   deletion and the moves, the Plex freshness check, and applies only after a dialog that lists all deletions.
 
 ## Auto-filing
+
+Junk is never downloaded: once a torrent's file list arrives, everything but video and subtitle files (samples,
+.nfo/.txt, images, ad clips) is set to "don't download". Releases without a playable video (RARs) are left alone.
+`[pipeline] skip_junk_files = false` turns this off.
 Finished downloads are filed into `Movies/Title (Year)/Title (Year).ext` or
 `TV Shows/Show (Year)/Season NN/Show (Year) - SNNENN - Title.ext` (specials in `Season 00`, year seasons as
 `Season 1930`), subtitles carried along (`Subs/2_English.srt` → `.en.srt`), extras in Plex's folder names, junk deleted

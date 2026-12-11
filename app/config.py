@@ -19,6 +19,8 @@ port = 8765
 # Required when listening beyond localhost (./start.sh). Send as "Authorization: Bearer <token>"
 # or open http://<host>:<port>/?token=<token> once (sets a cookie).
 auth_token = ""
+# Let devices on your home wifi/ethernet in without the token (docker, Tailscale and VPN addresses still need it).
+trust_lan = false
 
 [paths]
 media_root = "/mnt/media"
@@ -47,6 +49,8 @@ endpoints = ["http://192.168.1.77:1234/v1", "http://127.0.0.1:1234/v1"]
 # file finished downloads automatically when the identity is confirmed and nothing collides
 auto_apply = true
 stable_seconds = 10     # files must be unchanged this long before filing
+# tell qBittorrent to skip everything but video + subtitle files (no .nfo, .txt, images, samples, ad clips)
+skip_junk_files = true
 
 [missing]
 include_specials = false

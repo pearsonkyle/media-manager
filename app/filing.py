@@ -106,6 +106,35 @@ def under(p: Path, root: Path):
     return p == root or root in p.parents
 
 
+VIDEO_EXT = {".mkv", ".mp4", ".avi", ".m4v", ".mpg", ".mpeg", ".mov", ".wmv", ".ts", ".m2ts", ".webm", ".flv",
+             ".divx", ".ogm", ".vob"}
+SUB_EXT = {".srt", ".ass", ".ssa", ".sub", ".idx", ".vtt", ".sup", ".smi"}
+
+
+def wanted_files(files):
+    """Which files of a torrent to download: [(index, name, size)] -> (keep, skip) index lists.
+    Keeps videos (not samples or ad clips) and subtitles. If the torrent has no usable video (a RAR release,
+    a disc image, music...), everything is kept: we can't tell what's needed."""
+    keep, skip = [], []
+    videos = []
+    for i, name, size in files:
+        base = name.replace("\\", "/").rsplit("/", 1)[-1]
+        ext = ("." + base.rsplit(".", 1)[-1].lower()) if "." in base else ""
+        if ext in VIDEO_EXT:
+            stem = base.rsplit(".", 1)[0]
+            parts = name.replace("\\", "/").split("/")[:-1]
+            is_sample = (SAMPLE.search(stem) or any(SAMPLE.search(d) for d in parts)) and size < 600 * 2**20
+            is_ad = AD_CLIP.search(base) and size < 50 * 2**20
+            (skip if is_sample or is_ad else videos).append(i)
+        elif ext in SUB_EXT:
+            keep.append(i)
+        else:
+            skip.append(i)
+    if not videos:
+        return [i for i, _n, _s in files], []
+    return sorted(keep + videos), sorted(skip)
+
+
 def classify(root: Path):
     base = root.parent if root.is_file() else root
     out = dict(videos=[], subs=[], junk=[], archives=[], other=[], extras=[], incomplete=[], base=base)

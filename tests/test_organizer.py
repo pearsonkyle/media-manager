@@ -162,3 +162,76 @@ def test_report_warns_when_qbittorrent_is_unreachable(org, monkeypatch):
     O.write_plan(plan, items, fs)
     assert "active downloads were NOT excluded" in (org["out"] / "report.md").read_text()
     O.QBIT_UNREACHABLE.clear()
+
+
+def test_segments_in_one_folder_are_not_reported(org):
+    show = "SpongeBob SquarePants (1999)"
+    mk(org["tv"], f"{show}/Season 01/{show} - S01E01 - Help Wanted - pt1.mp4")
+    mk(org["tv"], f"{show}/Season 01/{show} - S01E01 - Reef Blower - pt2.mp4")
+    plan, rows = plan_rows(org)
+    assert not plan.review and not [r for r in plan.rows if r[0] == "delete_dupe"]
+
+
+def test_absolute_numbers_and_compact_codes(org):
+    org["eps"]["Batman - The Animated Series (1992)"] = [
+        dict(season=1, number=i, name=n) for i, n in enumerate(["On Leather Wings", "Christmas with the Joker", "The Forgotten"], 1)]
+    org["eps"]["Samurai Champloo (2004)"] = [dict(season=1, number=i, name=f"Ep {i}") for i in range(1, 27)]
+    mk(org["tv"], "Batman - The Animated Series (1992)/Volume 1/003  Forgetton.mkv")
+    mk(org["tv"], "Batman - The Animated Series (1992)/Volume 1/002 Wrong Title Here.mkv")
+    mk(org["tv"], "Samurai Champloo (2004)/Samurai Champloo - 03 L@mBerT.mkv")
+    mk(org["tv"], "Robot Chicken (2005)/Season 02/RCS2E10.avi")
+    plan, rows = plan_rows(org)
+    assert rows["003  Forgetton.mkv"][2].endswith("Season 01/Batman - The Animated Series (1992) - S01E03 - The Forgotten.mkv")
+    assert "002 Wrong Title Here.mkv" not in rows, rows.get("002 Wrong Title Here.mkv", ("",""," "))[2].split("media/")[-1]
+    assert rows["Samurai Champloo - 03 L@mBerT.mkv"][2].endswith("Season 01/Samurai Champloo (2004) - S01E03 - Ep 3.mkv")
+    assert "/Season 02/Robot Chicken (2005) - S02E10" in rows["RCS2E10.avi"][2]
+
+
+def test_orphaned_subtitles_follow_the_episode_to_the_new_show_folder(org):
+    new = "Game of Thrones (2011)"
+    mk(org["tv"], f"{new}/Season 03/{new} - S03E08 - Second Sons.mkv")
+    mk(org["tv"], "Game of Thrones/Subtitles/Season 3/episode 8/Game.of.Thrones.S03E08.720p.HDTV.x264-EVOLVE.srt", 100)
+    mk(org["tv"], "Game of Thrones/Subtitles/Season 3/episode 9/whatever.srt", 100)        # no video: stays
+    plan, rows = plan_rows(org)
+    dst = rows["Game.of.Thrones.S03E08.720p.HDTV.x264-EVOLVE.srt"][2]
+    assert dst.endswith(f"{new}/Season 03/{new} - S03E08 - Second Sons.srt"), dst
+    assert any(p.name == "whatever.srt" for p, _w in plan.review)
+
+
+def test_canonical_movie_folder_keeps_its_title(org):
+    mk(org["movies"], "Spider-Man - Brand New Day (2026)/Spider-Man - Brand New Day (2026).mkv")
+    plan, rows = plan_rows(org)
+    assert not plan.rows, plan.rows
+
+
+def test_show_named_special_is_not_moved_to_movies(org):
+    mk(org["tv"], "Marco Polo (2014)/Season 01/Marco.Polo.Christmas.special.One.Hundred.Eyes.2015-Sammy.mp4")
+    plan, rows = plan_rows(org)
+    assert not any("/Movies/" in r[2] for r in plan.rows)
+
+
+def test_one_subtitle_per_language_and_no_language_from_movie_folder(org):
+    mk(org["movies"], "IT (2017)/It (2017).mkv")
+    mk(org["movies"], "IT (2017)/It (2017).srt", 100)
+    new = "Game of Thrones (2011)"
+    mk(org["tv"], f"{new}/Season 03/{new} - S03E03 - Walk of Punishment.mkv")
+    mk(org["tv"], "Game of Thrones/Subtitles/Season 3/episode 3/Game.of.Thrones.S03E03.720p.HDTV.x264-EVOLVE.srt", 100)
+    mk(org["tv"], "Game of Thrones/Subtitles/Season 3/episode 3/Game.of.Thrones.S03E03.720p.HDTV.x264-EVOLVE_v2.srt", 200)
+    plan, rows = plan_rows(org)
+    assert not any(r[2].endswith(".it.srt") for r in plan.rows)
+    moved = [r for r in plan.rows if r[0] == "move" and r[1].endswith(".srt") and "Thrones" in r[1]]
+    dropped = [r for r in plan.rows if r[0] == "delete_junk"]
+    assert len(moved) == 1 and moved[0][1].endswith("EVOLVE_v2.srt"), "the bigger variant is kept"
+    assert moved[0][2].endswith("Walk of Punishment.srt") and len(dropped) == 1
+
+
+def test_subtitles_beside_their_video_are_never_dropped(org):
+    d = "Inglourious Basterds (2009)"
+    mk(org["movies"], f"{d}/{d}.mkv")
+    for tail in (".da.srt", ".sv.srt", ".no.srt", ".fi.srt", " (8).srt", " (9).srt"):
+        mk(org["movies"], f"{d}/{d}{tail}", 100)
+    plan, rows = plan_rows(org)
+    assert not [r for r in plan.rows if r[0].startswith("delete")]
+    touched = {Path(r[1]).name for r in plan.rows}
+    assert not touched & {f"{d}{t}" for t in (".da.srt", ".sv.srt", ".no.srt", ".fi.srt")}
+    assert len(plan.rows) <= 1, "at most a numbered copy takes the plain name"
