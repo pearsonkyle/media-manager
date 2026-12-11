@@ -1,0 +1,96 @@
+# media-dashboard
+
+A local web app for the Plex library: what's trending and streaming, search, what's missing, torrent search
+(torlink) → qBittorrent, automatic filing into Plex naming, a review queue, and the library-wide organizer.
+Works on desktop and on your phone (same wifi).
+
+## Screenshots
+
+| Phone | Desktop |
+|---|---|
+| <img src="docs/media/demo-mobile.gif" width="260"> | <img src="docs/media/desktop-discover.png" width="560"><br><img src="docs/media/desktop-upgrades-shows.png" width="560"> |
+
+More in [`docs/media/`](docs/media): library, missing episodes, torrent search, downloads, organizer (desktop and
+mobile), plus the full demo reel `demo-mobile.mp4`.
+
+## Start
+    ./start.sh            # all interfaces (0.0.0.0): this computer + phones on your network
+    ./start.sh --lan      # only this computer + the current wifi IP
+    ./start.sh --local    # this computer only
+    ./run.sh              # same as start.sh
+
+Open http://127.0.0.1:8765. For your phone, open **Settings** on the computer and scan the QR code (same wifi).
+Requests from anywhere but this computer need the token from config.toml (the QR link sets a cookie, so you scan
+once). Listening on 0.0.0.0 also exposes the port on other interfaces (tailscale0, docker0, nordlynx); the token
+protects those too. A DHCP change doesn't need a restart.
+
+**NordVPN blocks LAN access** while connected with its firewall on. Settings shows a red warning when that's the
+case. Fix it once with `nordvpn set lan-discovery on`. If ufw is active, allow the port from your LAN:
+`sudo ufw allow from 192.168.1.0/24 to any port 8765 proto tcp`.
+
+`start.sh` creates the Python venv on first run and rebuilds the React frontend when its sources changed (Node via nvm).
+
+### Run it at boot (systemd --user)
+Settings → Services shows whether the unit is enabled, active and lingering. To install:
+
+    mkdir -p ~/.config/systemd/user
+    cp ~/Programs/misc/media-dashboard/systemd/media-dashboard.service ~/.config/systemd/user/
+    systemctl --user daemon-reload
+    systemctl --user enable --now media-dashboard
+    journalctl --user -u media-dashboard -f          # logs
+    loginctl enable-linger "$USER"                   # start at boot, without logging in (like Plex)
+
+A user unit can't wait on Plex or the drive mount (both are system units), so the dashboard itself waits up to 10
+minutes for `/mnt/media` and won't file or organize anything while the drive is missing (the Drive dot turns red).
+
+Stop/remove: `systemctl --user disable --now media-dashboard`.
+
+## Files
+- Config: `~/.config/media-dashboard/config.toml` (mode 600): TMDB credentials, phone token, `[bestfit]` torrent
+  weights, `[pipeline]` (`auto_apply`, `stable_seconds`), `[torlink] node`.
+- State: `~/.local/share/media-dashboard/`: `dashboard.db` (SQLite), `finished.jsonl` (qBittorrent hook),
+  `journals/<hash>.jsonl` (per-download journal, organizer format), `organizer-backups/`, `cache/`.
+
+## Pages
+- **Discover**: TMDB trending, per streaming service (Netflix, Max, Disney+, Hulu, Prime, Apple TV+, Paramount+,
+  Peacock, AMC+, Crunchyroll, Starz), TVmaze airing today / popular / top / new. "In library" badges.
+- **Search**: shows + movies, or "Ask AI" (the LLM plans queries and ranks real TVmaze results only).
+- **Library / Missing / show pages**: Plex DB (read from a copy) + a disk scan; completeness per season against
+  TVmaze, with search links for missing episodes and seasons.
+- **Torrents**: torlink's sources only. Best-fit or seeder sort, CAM/TS flagged, results checked against your library
+  ("You have 720p", "upgrade"). Get → qBittorrent (`category`, `autoTMM`, tag `dash`) and the request is remembered.
+- **Downloads**: live list with pause/resume/recheck/category/remove; History (with Undo); Settings: speed limits,
+  alternative speeds, VPN interface binding (only changed after you confirm), seeding policy (read-only), and the
+  auto-filing hook.
+- **Review**: downloads that weren't filed automatically. Edit the identity (TMDB/TVmaze lookup), preview the plan,
+  compare quality with copies you already have (mediainfo), choose per copy: use new and delete old / keep old and
+  delete new / keep both (movie editions `{edition-…}`, TV versions ` - label`). Deleting any video asks again.
+  Skip leaves the files.
+- **Upgrades**: everything below 1080p (or 720p / 4K). Movies with resolution, codec, bitrate and size; shows as
+  per-season resolution bars. Search links carry the upgrade context. Hide items you're happy with. Files Plex
+  hasn't analysed are read with mediainfo in the background, falling back to the resolution in the filename.
+- **Organizer**: runs `organize.py plan` (backs up the previous plan.tsv/report.md first), shows the report, every
+  deletion and the moves, the Plex freshness check, and applies only after a dialog that lists all deletions.
+
+## Auto-filing
+Finished downloads are filed into `Movies/Title (Year)/Title (Year).ext` or
+`TV Shows/Show (Year)/Season NN/Show (Year) - SNNENN - Title.ext` (specials in `Season 00`, year seasons as
+`Season 1930`), subtitles carried along (`Subs/2_English.srt` → `.en.srt`), extras in Plex's folder names, junk deleted
+(samples, NFO, images, ad clips; nothing else). RAR/7z/zip sets are extracted with unrar/7z, verified, then deleted.
+- Completion: the dashboard watches qBittorrent, and qBittorrent runs `hooks/qb-finished.sh` (appends to
+  finished.jsonl even when the dashboard is down; read on start). It waits until qBittorrent has let go and the files
+  are unchanged for 10 s.
+- Identity: your request wins; otherwise the file name confirmed by TMDB (movies) or TVmaze (shows). The LLM only
+  proposes and must be confirmed the same way.
+- Filed automatically only when the identity is confirmed, nothing collides (case-insensitively), every delete is junk
+  inside the download, and the library doesn't already have it. Everything else goes to Review. Incoming
+  (uncategorized) always goes to Review.
+- Only the download's own files are touched, renames only (same filesystem). Every action is logged; Undo moves files
+  back (deleted junk can't be restored).
+
+## Tests
+    .venv/bin/python -m pytest -q     # fixture trees in temp dirs only; qBittorrent/TMDB/TVmaze stubbed
+    # tests/test_organizer.py covers the fixes to ~/Programs/misc/media-organizer/organize.py
+
+## Develop
+    cd frontend && npm run dev     # Vite on :5173, proxies /api to the running backend

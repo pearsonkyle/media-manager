@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Frontend (start.sh rebuilds dist/ when sources change)
+frontend/node_modules/
+frontend/dist/
+
+# Never commit local config or data (config lives in ~/.config/media-dashboard, data in ~/.local/share)
+*.toml.local
+.env
+*.db

@@ -1,0 +1,23 @@
+# systemd --user unit for media-dashboard. Install (as your user, no sudo):
+#   mkdir -p ~/.config/systemd/user
+#   cp ~/Programs/misc/media-dashboard/systemd/media-dashboard.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now media-dashboard
+# Logs: journalctl --user -u media-dashboard -f
+# To keep it running when you're logged out: loginctl enable-linger "$USER"
+[Unit]
+Description=media-dashboard (Plex library dashboard, LAN access with token)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Programs/misc/media-dashboard
+# start.sh = all interfaces (token required off-machine). "start.sh --lan" = wifi IP only, "--local" = this computer.
+ExecStart=%h/Programs/misc/media-dashboard/start.sh
+Restart=on-failure
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
