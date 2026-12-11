@@ -91,7 +91,12 @@ Stop/remove: `systemctl --user disable --now media-dashboard`.
 - **Search**: shows + movies, or "Ask AI" (the LLM plans queries and ranks real TVmaze results only).
 - **Library / Missing / show pages**: Plex DB (read from a copy) + a disk scan; completeness per season against
   TVmaze, with search links for missing episodes and seasons.
-- **Torrents**: torlink's sources only. Best-fit or seeder sort, CAM/TS flagged, results checked against your library
+- **Torrents**: torlink's sources: YTS, The Pirate Bay, EZTV, Nyaa, SubsPlease and Knaben (a meta-search over many
+  public trackers), plus AnimeTosho as an indexer in `~/.config/torlink/config.json`. The same torrent from several
+  sources is shown once (torlink merges by info hash, keeping the best seeder count); the same release re-uploaded under
+  another hash (same name, size within 2%) is folded into its best-seeded copy ("2 copies"). A source that's down shows
+  as a quiet "offline" note. Knaben lives on torlink's local branch `local/sources` (it replaced BitTorrented, which
+  now refuses requests): rebuild with `npm ci && npm run build` there. Best-fit or seeder sort, CAM/TS flagged, results checked against your library
   ("You have 720p", "upgrade"). Get → qBittorrent (`category`, `autoTMM`, tag `dash`) and the request is remembered.
 - **Downloads**: live list with pause/resume/recheck/category/remove; History (with Undo); Settings: speed limits,
   alternative speeds, VPN interface binding (only changed after you confirm), seeding policy (read-only), and the

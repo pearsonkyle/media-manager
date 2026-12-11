@@ -224,9 +224,31 @@ async def search(query, category="all", ctx=None):
         item["upgrade"] = is_upgrade(q, item["have"])
         item.pop("sizeBytes"); item.pop("numFiles")
         out.append(item)
+    out = collapse_reuploads(out)
     out.sort(key=lambda x: -x["score"])
     return dict(query=raw.get("query", query), category=raw.get("category", category),
                 sources=raw.get("sources", {}), results=out)
+
+
+def _name_key(name):
+    return re.sub(r"[^0-9a-z\u3040-\u9fff]+", "", (name or "").lower())
+
+
+def collapse_reuploads(items):
+    """torlink already merges rows with the same info hash. What's left is the same release uploaded again under
+    another hash: identical name, size within 2%. Keep the copy with the most seeders and count the others.
+    Same name with a clearly different size stays (YTS names don't say 720p vs 1080p)."""
+    keep, by_name = [], {}
+    for it in sorted(items, key=lambda x: -(x.get("seeders") or 0)):
+        twins = by_name.setdefault(_name_key(it["name"]), [])
+        size = it.get("size") or 0
+        twin = next((t for t in twins if size and t.get("size") and abs(t["size"] - size) <= 0.02 * max(t["size"], size)), None)
+        if twin is not None:
+            twin["copies"] = twin.get("copies", 1) + 1
+            twin["leechers"] = max(twin.get("leechers") or 0, it.get("leechers") or 0)
+            continue
+        twins.append(it); keep.append(it)
+    return keep
 
 
 def magnet_hash(m):

@@ -107,7 +107,7 @@ function Row({ r, onAdd }) {
             <span className={r.seeders ? "text-emerald-400" : "text-red-400"}><Sprout size={11} className="inline" /> {r.seeders}</span>
             <span>{r.leechers} leech</span>
             {r.files > 1 && <span>{r.files} files</span>}
-            <span>{r.source}</span>
+            <span>{srcName(r.source)}{r.copies > 1 && <span title="Same release uploaded more than once: the best-seeded copy is shown"> · {r.copies} copies</span>}</span>
             {r.added > 0 && <span>{new Date(r.added * 1000).getFullYear()}</span>}
             <span title="best-fit score">score {r.score}</span>
           </div>
@@ -120,6 +120,10 @@ function Row({ r, onAdd }) {
     </div>
   );
 }
+
+const SRC_NAMES = { yts: "YTS", "tpb-movies": "Pirate Bay", "tpb-tv": "Pirate Bay", eztv: "EZTV", nyaa: "Nyaa", subsplease: "SubsPlease",
+  knaben: "Knaben", fitgirl: "FitGirl", "custom:animetosho": "AnimeTosho" };
+const srcName = (id) => SRC_NAMES[id] || (id || "").replace(/^custom:/, "");
 
 export default function Torrents() {
   const [sp, setSp] = useSearchParams();
@@ -181,9 +185,10 @@ export default function Torrents() {
       {s.data && (
         <>
           <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
-            {sources.map(([k, v]) => <Chip key={k} tone={v.ok ? (v.count ? "ok" : "default") : "bad"} title={v.error || ""}>{k} {v.ok ? v.count : v.code || "error"}</Chip>)}
+            {sources.filter(([, v]) => v.ok).map(([k, v]) => <Chip key={k} tone={v.count ? "ok" : "default"}>{srcName(k)} {v.count}</Chip>)}
+            {sources.filter(([, v]) => !v.ok).map(([k, v]) => <span key={k} className="self-center text-zinc-600" title={`${v.code || ""} ${v.error || ""}`.trim()}>{srcName(k)} offline</span>)}
           </div>
-          {sources.length > 0 && sources.filter(([, v]) => !v.ok).length * 2 > sources.length && <div className="mb-3"><Note>Most sources failed (hover a red chip for the reason).</Note></div>}
+          {sources.length > 0 && sources.filter(([, v]) => !v.ok).length * 2 > sources.length && <div className="mb-3"><Note>Most sources are offline right now (hover one for the reason). Check your connection or try again in a minute.</Note></div>}
           <div className="space-y-2">{list.map((r) => <Row key={r.hash} r={r} onAdd={setAdding} />)}</div>
           {!list.length && <Empty>No results{all.length ? " match the filters" : ""}.</Empty>}
         </>

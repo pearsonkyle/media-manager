@@ -319,3 +319,16 @@ def test_wanted_files_keeps_everything_without_a_video():
     from app.filing import wanted_files
     files = [(0, "Show.S01/show.s01.rar", 50 * 2**20), (1, "Show.S01/show.s01.r00", 50 * 2**20), (2, "Show.S01/show.nfo", 100)]
     assert wanted_files(files) == ([0, 1, 2], [])
+
+
+def test_collapse_reuploads_keeps_best_seeded_copy():
+    from app.torrents import collapse_reuploads
+    GB = 1_000_000_000
+    items = [dict(name="Show.S01.1080p-GRP", size=4 * GB, seeders=3, leechers=9),
+             dict(name="Show S01 1080p GRP", size=int(4.02 * GB), seeders=30, leechers=1),
+             dict(name="Movie (2023)", size=int(1.7 * GB), seeders=18, leechers=0),   # YTS 720p
+             dict(name="Movie (2023)", size=int(1.5 * GB), seeders=10, leechers=0)]   # YTS 1080p x265: different file
+    out = collapse_reuploads(items)
+    assert len(out) == 3
+    show = next(o for o in out if o["name"].startswith("Show"))
+    assert show["seeders"] == 30 and show["copies"] == 2 and show["leechers"] == 9
