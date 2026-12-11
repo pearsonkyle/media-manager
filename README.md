@@ -6,17 +6,21 @@ Works on desktop and on your phone (same wifi).
 
 ## Screenshots
 
-| Phone | Desktop |
+<p align="center"><img src="docs/media/demo-mobile.gif" width="300" alt="Phone demo"></p>
+
+| | Feature |
 |---|---|
-| <img src="docs/media/demo-mobile.gif" width="260"> | <img src="docs/media/desktop-discover.png" width="560"><br><img src="docs/media/desktop-anime.png" width="560"><br><img src="docs/media/desktop-upgrades-shows.png" width="560"> |
+| <img src="docs/media/desktop-discover.jpg" width="480"> | **Discover**: trending, streaming services (Netflix, Disney+, HBO…), airing today, top rated and new shows from TMDB and TVmaze. Everything you already own is badged, and anything can be favorited. |
+| <img src="docs/media/desktop-anime.jpg" width="480"> | **Anime**: AniList trending, this and next season, top rated and popular, with genre and series/film filters. Cards count down to the next episode. TMDB is one tap away. |
+| <img src="docs/media/tablet-anime-schedule.jpg" width="480"> | **Airing schedule**: the next 7 days of episodes grouped by day, in your local time. |
+| <img src="docs/media/mobile-anime-detail.jpg" width="240"> | **Anime page**: where it streams, synopsis, related titles, torrent search by romaji or English title, and a jump to your episodes and what's missing. |
+| <img src="docs/media/desktop-missing.jpg" width="480"> | **What's missing**: aired episodes you don't have, per show and season, each with a one-tap torrent search. |
+| <img src="docs/media/desktop-upgrades-shows.jpg" width="480"> | **Upgrades**: every movie and episode below 720p, 1080p or 4K, measured from the files themselves, with a resolution histogram per show. |
+| <img src="docs/media/desktop-torrents.jpg" width="480"> | **Torrents**: torlink search ranked by fit and quality, sent to qBittorrent over the VPN. Only video and subtitle files are downloaded, then filed into Plex's layout automatically. |
+| <img src="docs/media/tablet-organizer.jpg" width="480"> | **Organizer**: runs the media-organizer plan, then lets you review what it couldn't decide. Delete the extras, or hide what you're keeping. |
 
-| Anime page (phone) | Airing schedule (tablet) | Needs a decision (tablet) |
-|---|---|---|
-| <img src="docs/media/mobile-anime-detail.png" width="220"> | <img src="docs/media/tablet-anime-schedule.png" width="300"> | <img src="docs/media/tablet-organizer.png" width="300"> |
-
-Every page is in [`docs/media/`](docs/media) for phone (`mobile-*`), tablet (`tablet-*`) and desktop (`desktop-*`):
-discover, anime, airing schedule, anime page, library, missing episodes, upgrades, torrent search, downloads and the
-organizer, plus the full demo reel `demo-mobile.mp4`.
+Every page is in [`docs/media/`](docs/media) for phone (`mobile-*`), tablet (`tablet-*`) and desktop (`desktop-*`),
+plus the full demo reel `demo-mobile.mp4`.
 
 ## Start
     ./start.sh            # all interfaces (0.0.0.0): this computer + phones on your network
