@@ -8,16 +8,24 @@ Works on desktop and on your phone (same wifi).
 
 <p align="center"><img src="docs/media/demo-mobile.gif" width="300" alt="Phone demo"></p>
 
-| | Feature |
-|---|---|
-| <img src="docs/media/desktop-discover.jpg" width="480"> | **Discover**: trending, streaming services (Netflix, Disney+, HBO…), airing today, top rated and new shows from TMDB and TVmaze. Everything you already own is badged, and anything can be favorited. |
-| <img src="docs/media/desktop-anime.jpg" width="480"> | **Anime**: AniList trending, this and next season, top rated and popular, with genre and series/film filters. Cards count down to the next episode. TMDB is one tap away. |
-| <img src="docs/media/tablet-anime-schedule.jpg" width="480"> | **Airing schedule**: the next 7 days of episodes grouped by day, in your local time. |
-| <img src="docs/media/mobile-anime-detail.jpg" width="240"> | **Anime page**: where it streams, synopsis, related titles, torrent search by romaji or English title, and a jump to your episodes and what's missing. |
-| <img src="docs/media/desktop-missing.jpg" width="480"> | **What's missing**: aired episodes you don't have, per show and season, each with a one-tap torrent search. |
-| <img src="docs/media/desktop-upgrades-shows.jpg" width="480"> | **Upgrades**: every movie and episode below 720p, 1080p or 4K, measured from the files themselves, with a resolution histogram per show. |
-| <img src="docs/media/desktop-torrents.jpg" width="480"> | **Torrents**: torlink search ranked by fit and quality, sent to qBittorrent over the VPN. Only video and subtitle files are downloaded, then filed into Plex's layout automatically. |
-| <img src="docs/media/tablet-organizer.jpg" width="480"> | **Organizer**: runs the media-organizer plan, then lets you review what it couldn't decide. Delete the extras, or hide what you're keeping. |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/desktop-discover.jpg" width="440"><br><b>Discover</b>: Trending, streaming services (Netflix, Disney+, HBO…), airing today, top rated and new shows. What you own is badged; favorite anything.</td>
+<td width="50%" valign="top"><img src="docs/media/desktop-anime.jpg" width="440"><br><b>Anime</b>: AniList trending, this and next season, top rated and popular, with genre and series/film filters and next-episode countdowns. TMDB is one tap away.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/tablet-anime-schedule.jpg" width="440"><br><b>Airing schedule</b>: The next 7 days of anime episodes grouped by day, in your local time.</td>
+<td width="50%" valign="top"><img src="docs/media/tablet-anime-detail.jpg" width="440"><br><b>Anime page</b>: Where it streams, synopsis, related titles, torrents by romaji or English title, and a jump to your episodes and what's missing.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/desktop-missing.jpg" width="440"><br><b>What's missing</b>: Aired episodes you don't have, per show and season, each one tap from a torrent search.</td>
+<td width="50%" valign="top"><img src="docs/media/desktop-upgrades-shows.jpg" width="440"><br><b>Upgrades</b>: Every movie and episode below 720p, 1080p or 4K, measured from the files themselves, with a resolution bar per season.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/desktop-torrents.jpg" width="440"><br><b>Torrents</b>: torlink search ranked by fit and quality, sent to qBittorrent over the VPN. Only video and subtitles are downloaded, then filed into Plex's layout.</td>
+<td width="50%" valign="top"><img src="docs/media/desktop-organizer.jpg" width="440"><br><b>Organizer</b>: Runs the media-organizer plan, then lets you review what it couldn't decide: delete the extras, hide what you keep.</td>
+</tr>
+</table>
 
 Every page is in [`docs/media/`](docs/media) for phone (`mobile-*`), tablet (`tablet-*`) and desktop (`desktop-*`),
 plus the full demo reel `demo-mobile.mp4`.
