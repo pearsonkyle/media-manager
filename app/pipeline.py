@@ -178,7 +178,8 @@ async def _llm_guess(names):
               '\nWhat is it? Reply JSON: {"kind": "movie" or "tv", "title": "...", "year": 1999 or null, '
               '"season": n or null, "episode": n or null}. Use the real title. If unsure, use null.')
     try:
-        llm._up.clear()
+        from . import llmcfg
+        await asyncio.to_thread(llmcfg.refresh)
         return await asyncio.wait_for(asyncio.to_thread(llm.ask_json, prompt, "Reply with JSON only.", 300), 60)
     except Exception:
         return None

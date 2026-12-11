@@ -64,7 +64,7 @@ export function Input({ className, icon: Icon, ...p }) {
   return (
     <div className={cx("flex items-center gap-2 rounded-xl bg-zinc-900 px-3 ring-1 ring-white/10 focus-within:ring-accent/60", className)}>
       {Icon && <Icon size={16} className="text-zinc-500" />}
-      <input {...p} className="w-full bg-transparent py-2 text-sm outline-none placeholder:text-zinc-600" />
+      <input {...p} className="w-full bg-transparent py-2 text-base outline-none placeholder:text-zinc-600 sm:text-sm" />
     </div>
   );
 }

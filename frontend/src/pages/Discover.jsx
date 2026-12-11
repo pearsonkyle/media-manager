@@ -1,7 +1,8 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Flame, Radio, Tv, Sparkles, Trophy, Clapperboard } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Flame, Radio, Tv, Sparkles, Trophy, Clapperboard, Swords, Search, X } from "lucide-react";
 import { api, cx, img, usePref } from "../lib";
-import { Button, Empty, ErrorBox, FilterRow, Note, PageHeader, Segmented, Select, SkeletonGrid, Spinner } from "../components/ui";
+import { Button, Empty, ErrorBox, FilterRow, Input, Note, PageHeader, Segmented, Select, SkeletonGrid, Spinner, ToggleChip } from "../components/ui";
 import { PosterGrid } from "../components/Poster";
 import { useCardFilters } from "../components/CardFilters";
 
@@ -61,6 +62,49 @@ function Streaming() {
   );
 }
 
+function useDebounced(v, ms = 400) {
+  const [d, setD] = useState(v);
+  useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t); }, [v, ms]);
+  return d;
+}
+
+const ANIME_GENRES = { tv: [["", "Any genre"], ["10759", "Action & Adventure"], ["35", "Comedy"], ["18", "Drama"], ["10765", "Sci-Fi & Fantasy"], ["9648", "Mystery"], ["10751", "Family"], ["10762", "Kids"]],
+  movie: [["", "Any genre"], ["28", "Action"], ["12", "Adventure"], ["35", "Comedy"], ["18", "Drama"], ["14", "Fantasy"], ["878", "Science Fiction"], ["10749", "Romance"], ["9648", "Mystery"], ["10751", "Family"]] };
+
+function Anime() {
+  const [text, setText] = useState("");
+  const query = useDebounced(text.trim());
+  const [media, setMedia] = usePref("anime:media", "tv");
+  const [sort, setSort] = usePref("anime:sort", "popularity");
+  const [genre, setGenre] = usePref("anime:genre", "");
+  const [wide, setWide] = usePref("anime:wide", false);
+  const g = ANIME_GENRES[media].some(([k]) => k === genre) ? genre : "";
+  const s = media === "movie" && sort === "airing" ? "popularity" : sort;
+  const q = useInfiniteQuery({
+    queryKey: ["anime", query, media, s, g, wide],
+    queryFn: ({ pageParam }) => api(`/api/discover/anime?${new URLSearchParams({ q: query, media, sort: s, genre: g, wide, page: pageParam })}`),
+    initialPageParam: 1, getNextPageParam: (l) => (l.page < Math.min(l.pages, 20) ? l.page + 1 : undefined),
+  });
+  const sorts = [["popularity", "Popular"], ...(media === "tv" ? [["airing", "Airing this week"]] : []), ["rating", "Top rated"], ["newest", "Newest"]];
+  return (
+    <>
+      <div className="mb-3 flex max-w-xl items-center gap-2">
+        <Input icon={Search} value={text} onChange={(e) => setText(e.target.value)} placeholder="Search anime (Frieren, Ghibli, Mob Psycho…)" className="flex-1" enterKeyHint="search" />
+        {text && <Button icon={X} onClick={() => setText("")} aria-label="Clear search" />}
+      </div>
+      <Results q={q} prefKey="anime"
+        extra={query ? <span className="shrink-0 text-xs text-zinc-500">Anime matching “{query}” (series and films)</span> : <>
+          <Segmented size="sm" value={media} onChange={setMedia} options={[["tv", "Series"], ["movie", "Films"]]} />
+          <Select label="Order" value={s} onChange={setSort} options={sorts} />
+          <Select label="Genre" value={g} onChange={setGenre} options={ANIME_GENRES[media]} />
+          <ToggleChip on={wide} onClick={() => setWide(!wide)}>Include Chinese & Korean</ToggleChip>
+        </>}
+        loadMore={q.hasNextPage && !q.isLoading && <div className="mt-6 text-center"><Button onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>{q.isFetchingNextPage ? <Spinner /> : "Load more"}</Button></div>} />
+      <p className="mt-6 text-xs text-zinc-600">Anime from TMDB: animation originally in Japanese{wide ? ", Chinese or Korean" : ""}. Torrent search has an Anime category.</p>
+    </>
+  );
+}
+
 function TVmaze({ tab }) {
   const [english, setEnglish] = usePref("tvmaze:english", true);
   const q = useQuery({
@@ -81,12 +125,12 @@ function TVmaze({ tab }) {
 export default function Discover() {
   const [tab, setTab] = usePref("discover:tab", "trending");
   const tabs = [["trending", "Trending", Flame], ["streaming", "Streaming", Clapperboard], ["airing", "Airing today", Radio],
-    ["popular", "Popular TV", Tv], ["top", "Top rated", Trophy], ["new", "New shows", Sparkles]];
+    ["popular", "Popular TV", Tv], ["top", "Top rated", Trophy], ["new", "New shows", Sparkles], ["anime", "Anime", Swords]];
   return (
     <>
       <PageHeader title="Discover" sub="Trending and popular from TMDB and TVmaze, marked with what you already own." />
       <div className="-mx-4 mb-4 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:px-0"><Segmented value={tab} onChange={setTab} options={tabs} /></div>
-      {tab === "trending" ? <Trending /> : tab === "streaming" ? <Streaming /> : <TVmaze key={tab} tab={tab} />}
+      {tab === "trending" ? <Trending /> : tab === "streaming" ? <Streaming /> : tab === "anime" ? <Anime /> : <TVmaze key={tab} tab={tab} />}
     </>
   );
 }

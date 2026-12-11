@@ -38,6 +38,11 @@ node = ""
 # or set the TMDB_API_KEY environment variable
 api_key = ""
 
+[llm]
+# OpenAI-compatible endpoints, tried in order. Model ids are read from each server's /v1/models
+# unless you pin one with "url|model-id".
+endpoints = ["http://192.168.1.77:1234/v1", "http://127.0.0.1:1234/v1"]
+
 [pipeline]
 # file finished downloads automatically when the identity is confirmed and nothing collides
 auto_apply = true

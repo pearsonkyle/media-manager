@@ -148,16 +148,8 @@ _llm_status = {"ts": 0, "v": None}
 
 
 def _probe_llm():
-    import llm
-    out = []
-    for base, model in llm.ENDPOINTS:
-        try:
-            urllib.request.urlopen(base + "/models", timeout=2)
-            ok = True
-        except Exception:
-            ok = False
-        out.append(dict(base=base, model=model, up=ok))
-    return out
+    from . import llmcfg
+    return llmcfg.refresh(force=True)
 
 
 @app.get("/api/status")
@@ -286,6 +278,18 @@ async def api_trending(media: str = "all", window: str = "week", page: int = 1):
 @app.get("/api/discover/streaming")
 async def api_streaming(service: str, media: str = "tv", sort: str = "popularity", page: int = 1, genre: str = ""):
     res, pages = await tmdb.streaming(service, media, sort, page, genre or None)
+    return dict(results=badges(res), pages=pages, page=page)
+
+
+@app.get("/api/discover/anime")
+async def api_anime(media: str = "tv", sort: str = "popularity", page: int = 1, genre: str = "", q: str = "",
+                    wide: bool = False):
+    langs = ("ja", "zh", "ko") if wide else ("ja",)
+    if q.strip():
+        return dict(results=badges(await tmdb.anime_search(q.strip(), langs)), pages=1, page=1)
+    if media not in ("tv", "movie"):
+        raise HTTPException(400, "media must be tv or movie")
+    res, pages = await tmdb.anime(media, sort, page, int(genre) if genre.isdigit() else None, langs)
     return dict(results=badges(res), pages=pages, page=page)
 
 

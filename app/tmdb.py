@@ -136,6 +136,43 @@ async def streaming(key, media="tv", sort="popularity", page=1, genre=None):
     return await cards(d["results"], media), d.get("total_pages", 1)
 
 
+ANIMATION = 16
+
+
+def _is_anime(m, langs):
+    return ANIMATION in (m.get("genre_ids") or []) and m.get("original_language") in langs
+
+
+async def anime(media="tv", sort="popularity", page=1, genre=None, langs=("ja",)):
+    """Anime = TMDB animation with a Japanese original language (optionally Chinese/Korean too)."""
+    today = time.strftime("%Y-%m-%d")
+    date_key = "first_air_date" if media == "tv" else "primary_release_date"
+    params = {"with_genres": ",".join(map(str, [ANIMATION] + ([genre] if genre else []))),
+              "with_original_language": "|".join(langs), "page": page,
+              "sort_by": {"popularity": "popularity.desc", "rating": "vote_average.desc",
+                          "newest": f"{date_key}.desc", "airing": "popularity.desc"}.get(sort, "popularity.desc")}
+    if sort == "rating":
+        params["vote_count.gte"] = 150 if media == "tv" else 300
+    if sort == "newest":
+        params[f"{date_key}.lte"] = today
+        params["vote_count.gte"] = 5
+    if sort == "airing" and media == "tv":           # an episode airs within the last/next week
+        params["air_date.gte"] = time.strftime("%Y-%m-%d", time.localtime(time.time() - 7 * 86400))
+        params["air_date.lte"] = time.strftime("%Y-%m-%d", time.localtime(time.time() + 7 * 86400))
+    d = await get(f"/discover/{media}", params, ttl=6 * 3600)
+    return await cards(d["results"], media), min(d.get("total_pages", 1), 500)
+
+
+async def anime_search(q, langs=("ja",)):
+    """TV and movie search, keeping only anime (falls back to all animation if nothing matches the languages)."""
+    tv, mv = await asyncio.gather(get("/search/tv", {"query": q}, ttl=86400), get("/search/movie", {"query": q}, ttl=86400))
+    res = [dict(m, media_type="tv") for m in (tv or {}).get("results", [])] + \
+          [dict(m, media_type="movie") for m in (mv or {}).get("results", [])]
+    hits = [m for m in res if _is_anime(m, langs)] or [m for m in res if ANIMATION in (m.get("genre_ids") or [])]
+    hits.sort(key=lambda m: -(m.get("popularity") or 0))
+    return await cards(hits)
+
+
 async def watch_providers(media, tid):
     d = await get(f"/{media}/{tid}/watch/providers", ttl=86400)
     r = ((d or {}).get("results") or {}).get(REGION) or {}

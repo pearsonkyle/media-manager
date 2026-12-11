@@ -1,6 +1,6 @@
 """Natural-language show search. The LLM only proposes queries/filters and ranks ids it was given;
 every result is a real TVmaze show, and ids it invents are dropped."""
-import asyncio, json, time
+import asyncio, re, json, time
 from . import config, discover, tvmaze  # noqa: F401
 import llm
 
@@ -18,7 +18,8 @@ class LLMDown(Exception):
 async def _ask(prompt, system, timeout):
     global _last_reset
     if time.time() - _last_reset > 60:         # re-probe endpoints (Qwen may have come up)
-        llm._up.clear()
+        from . import llmcfg
+        await asyncio.to_thread(llmcfg.refresh)
         _last_reset = time.time()
     try:
         return await asyncio.wait_for(asyncio.to_thread(llm.ask_json, prompt, system, 800), timeout)
@@ -30,8 +31,9 @@ async def _ask(prompt, system, timeout):
 
 async def search(q, timeout=60):
     plan = await _ask(
-        f"Request: {q!r}\n\nReturn JSON: {{\"queries\": [up to 8 short TVmaze search strings - names of real "
-        f"shows that fit, or key title words], \"genres\": [subset of {GENRES}], \"types\": [subset of {TYPES}], "
+        f"Request: {q!r}\n\nReturn JSON: {{\"queries\": [up to 8 TVmaze search strings: mostly exact titles of "
+        f"real, well-known shows that fit (for 'camping anime' that would be 'Laid-Back Camp'), plus at most 2 "
+        f"title keywords], \"genres\": [subset of {GENRES}], \"types\": [subset of {TYPES}], "
         f"\"year_from\": int or null, \"year_to\": int or null}}",
         "You turn a TV request into search parameters for the TVmaze API. Reply with JSON only.", timeout)
     queries = [str(x) for x in (plan.get("queries") or [])][:8]
@@ -56,7 +58,7 @@ async def search(q, timeout=60):
         for s in r[:5]:
             c = tvmaze.card(s)
             if fits(c):
-                cands[c["id"]] = c
+                cands[c["id"]] = dict(c, direct=True)       # a show the model named (or a title-word hit)
     # genre/era candidates from the popularity index (real shows only)
     if genres:
         for s in discover._index:
@@ -68,18 +70,29 @@ async def search(q, timeout=60):
                 break
     if not cands:
         return dict(plan=plan, results=[])
-    lst = sorted(cands.values(), key=lambda c: c["weight"], reverse=True)[:45]
+    # shows the model named come first; genre filler (by popularity) only fills the remaining slots
+    lst = sorted(cands.values(), key=lambda c: (not c.get("direct"), -(c.get("weight") or 0)))[:45]
+    cands = {c["id"]: c for c in lst}
     ranked_ids = []
     try:
         brief = [dict(id=c["id"], name=c["name"], year=c["year"], genres=c["genres"], type=c.get("type"))
                  for c in lst]
-        r = await _ask(f"Request: {q!r}\nCandidates: {json.dumps(brief)}\n\nReturn JSON {{\"ids\": [ids of the "
-                       f"candidates that fit the request, best first]}}. Use only ids from the list.",
+        r = await _ask(f"Request: {q!r}\nCandidates: {json.dumps(brief)}\n\nReturn JSON {{\"ids\": [every "
+                       f"candidate that reasonably fits the request, best first - usually 5 to 20]}}. Use only ids "
+                       f"from the list.",
                        "You rank TV shows. Reply with JSON only.", timeout)
         ranked_ids = [i for i in r.get("ids", []) if i in cands]
     except LLMDown:
         pass
-    order = ranked_ids + [c["id"] for c in lst if c["id"] not in ranked_ids]
+    # a show the model named by its exact title in the plan is a pick too (small models rank stingily)
+    from difflib import SequenceMatcher
+    def named(c):
+        n = re.sub(r"[^a-z0-9]+", " ", c["name"].lower()).strip()
+        return c.get("direct") and any(SequenceMatcher(None, n, re.sub(r"[^a-z0-9]+", " ", x.lower()).strip()).ratio() >= 0.85
+                                       for x in queries)
+    if ranked_ids or any(named(c) for c in lst):
+        ranked_ids += [c["id"] for c in lst if c["id"] not in ranked_ids and named(c)]
+    order = ranked_ids + [c["id"] for c in lst if c["id"] not in ranked_ids]     # lst is already direct-first
     out = []
     for i in order:
         c = dict(cands[i], llm_pick=i in ranked_ids)

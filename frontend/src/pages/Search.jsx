@@ -7,6 +7,24 @@ import { Button, Chip, Empty, ErrorBox, FilterRow, Input, PageHeader, Segmented,
 import { PosterGrid } from "../components/Poster";
 import { useCardFilters } from "../components/CardFilters";
 
+function AiResults({ list }) {
+  const [more, setMore] = useState(false);
+  const picks = list.filter((c) => c.llm_pick), rest = list.filter((c) => !c.llm_pick);
+  return (
+    <>
+      {picks.length ? <PosterGrid items={picks} /> : <Empty>The model didn't think any candidate fits. Other candidates below.</Empty>}
+      {rest.length > 0 && (
+        <div className="mt-8">
+          <button onClick={() => setMore(!more)} className="mb-3 text-sm font-medium text-zinc-400 hover:text-zinc-200">
+            {more ? "Hide" : "Show"} {rest.length} other candidates the model passed over
+          </button>
+          {more && <PosterGrid items={rest} />}
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function SearchPage() {
   const [sp, setSp] = useSearchParams();
   const q = sp.get("q") || "";
@@ -44,8 +62,10 @@ export default function SearchPage() {
       )}
       {!q ? <Empty>{nl ? "Describe what you're in the mood for. The local model plans the search; results always come from TVmaze." : "Search TVmaze shows and TMDB movies."}</Empty>
         : res.isError ? <ErrorBox error={res.error} />
-        : res.isLoading ? <>{nl && <p className="mb-3 text-sm text-zinc-500">Asking the local model… (the small Gemma fallback can take 10–40 s)</p>}<SkeletonGrid n={12} /></>
-        : !list.length ? <Empty>No matches.</Empty> : <PosterGrid items={list} />}
+        : res.isLoading ? <>{nl && <p className="mb-3 text-sm text-zinc-500">Asking the local model… usually 10–30 s.</p>}<SkeletonGrid n={12} /></>
+        : !list.length ? <Empty>No matches.</Empty>
+        : nl && res.data.ranked ? <AiResults list={list} />
+        : <PosterGrid items={list} />}
     </>
   );
 }

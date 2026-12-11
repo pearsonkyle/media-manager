@@ -132,7 +132,7 @@ function SpeedForm({ s }) {
   const alt = useMutation({ mutationFn: () => api("/api/qb/altmode", { method: "POST" }), onSuccess: (d) => qc.setQueryData(["qb", "settings"], d) });
   const F = ({ k, label }) => (
     <label className="flex flex-col gap-1 text-xs text-zinc-400">{label}
-      <input type="number" min="0" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} className="w-full rounded-lg bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 ring-1 ring-white/10 outline-none focus:ring-accent/60" />
+      <input type="number" min="0" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} className="w-full rounded-lg bg-zinc-950 px-2.5 py-1.5 text-base text-zinc-100 sm:text-sm ring-1 ring-white/10 outline-none focus:ring-accent/60" />
     </label>
   );
   return (
