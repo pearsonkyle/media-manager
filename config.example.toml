@@ -1,0 +1,70 @@
+# media-dashboard config. setup.sh copies this to ~/.config/media-dashboard/config.toml (mode 600).
+# Anything you leave out falls back to the values here. Restart the dashboard after editing.
+[server]
+port = 8765
+# Required when listening beyond localhost (./start.sh). Send as "Authorization: Bearer <token>"
+# or open http://<host>:<port>/?token=<token> once (sets a cookie).
+auth_token = ""
+# Let devices on your home wifi/ethernet in without the token (docker, Tailscale and VPN addresses still need it).
+trust_lan = false
+
+[paths]
+media_root = "/mnt/media"
+movies = "/mnt/media/Movies"
+tv = "/mnt/media/TV Shows"
+incoming = "/mnt/media/Incoming"
+incomplete = "/mnt/media/.incomplete"
+
+[plex]
+# folder holding com.plexapp.plugins.library.db (read-only; the dashboard copies it before reading)
+db_dir = "/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Plug-in Support/Databases"
+
+[organizer]
+# where organizer plans, the undo journal, caches and overrides.json live; empty = ~/.local/share/media-dashboard/organizer
+data_dir = ""
+
+[qbittorrent]
+api = "http://127.0.0.1:8080/api/v2"
+
+[torlink]
+# torlink checkout (built with npm ci && npm run build); empty = vendor/torlink (made by setup.sh), then ~/Programs/torlink
+dir = ""
+# node binary for torlink; empty = auto (PATH, then ~/.nvm)
+node = ""
+
+[tmdb]
+# or set the TMDB_API_KEY environment variable
+api_key = ""
+
+[llm]
+# OpenAI-compatible endpoints, tried in order. Model ids are read from each server's /v1/models
+# unless you pin one with "url|model-id".
+endpoints = ["http://127.0.0.1:1234/v1"]
+
+[pipeline]
+# file finished downloads automatically when the identity is confirmed and nothing collides
+auto_apply = true
+stable_seconds = 10     # files must be unchanged this long before filing
+# tell qBittorrent to skip everything but video + subtitle files (no .nfo, .txt, images, samples, ad clips)
+skip_junk_files = true
+
+[missing]
+include_specials = false
+
+[bestfit]
+# weights for "best fit" torrent sorting (higher = more preferred)
+res_1080p = 30
+res_2160p = 10
+res_720p = 15
+res_other = 0
+codec_x265 = 10
+codec_x264 = 8
+source_bluray = 10
+source_web = 10
+source_hdtv = 3
+low_source = -100
+no_seeders = -40        # dead torrents sink
+seeders_log = 6         # x log10(seeders+1)
+movie_ideal_gb = [2, 15]
+episode_ideal_gb = [0.3, 3]
+size_penalty = 15

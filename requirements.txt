@@ -1,7 +1,9 @@
-fastapi
-uvicorn[standard]
-httpx
-guessit
-pymediainfo
-pytest
-qrcode
+# Pinned so a fresh install behaves like the tested one. Bump deliberately (CI runs the tests on every change).
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+httpx==0.29.0
+guessit==4.5.5
+babelfish==0.6.1
+rebulk==6.0.4
+pymediainfo==7.0.1
+qrcode==8.2

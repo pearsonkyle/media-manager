@@ -1,4 +1,4 @@
-"""Fixes to ~/Programs/misc/media-organizer/organize.py, exercised on a temp library (never the real drive).
+"""Fixes to organizer/organize.py, exercised on a temp library (never the real drive).
 Plex, qBittorrent and TVmaze are stubbed; the organizer's out/ dir is redirected to tmp."""
 import json
 from pathlib import Path

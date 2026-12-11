@@ -35,7 +35,7 @@ export default function Movie() {
             {m.in_library ? (
               <div className="rounded-xl bg-emerald-500/10 p-3 text-sm ring-1 ring-emerald-500/30">
                 <b className="text-emerald-400">In your library</b>
-                {m.have.map((h) => <div key={h.file} className="truncate text-xs text-zinc-400">{h.res || "?"} · {human(h.size)} · {h.file.replace("/mnt/media/Movies/", "")}</div>)}
+                {m.have.map((h) => <div key={h.file} className="truncate text-xs text-zinc-400">{h.res || "?"} · {human(h.size)} · {h.file.split("/").slice(-2).join("/")}</div>)}
               </div>
             ) : <Chip>Not in library</Chip>}
           </div>

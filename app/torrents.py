@@ -32,7 +32,7 @@ def node_bin():
 
 async def _run(query, category):
     if not TORLINK.exists():
-        raise TorlinkError(f"torlink not built: {TORLINK} missing (cd ~/Programs/torlink && npm ci && npm run build)")
+        raise TorlinkError(f"torlink not built: {TORLINK} missing (run ./setup.sh, or set [torlink] dir in config.toml)")
     args = [node_bin(), str(TORLINK), "search", query, "--timeout", "30s"]
     if category in ("movies", "tv", "anime"):
         args += ["--category", category]

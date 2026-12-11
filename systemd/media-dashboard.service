@@ -1,8 +1,4 @@
-# systemd --user unit for media-dashboard. Install (as your user, no sudo):
-#   mkdir -p ~/.config/systemd/user
-#   cp ~/Programs/misc/media-dashboard/systemd/media-dashboard.service ~/.config/systemd/user/
-#   systemctl --user daemon-reload
-#   systemctl --user enable --now media-dashboard
+# systemd --user unit template. Install with ./setup.sh --service (fills in @REPO@, no sudo).
 # Logs: journalctl --user -u media-dashboard -f
 # To keep it running when you're logged out: loginctl enable-linger "$USER"
 [Unit]
@@ -12,9 +8,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/Programs/misc/media-dashboard
+WorkingDirectory=@REPO@
 # start.sh = all interfaces (token required off-machine). "start.sh --lan" = wifi IP only, "--local" = this computer.
-ExecStart=%h/Programs/misc/media-dashboard/start.sh
+ExecStart=@REPO@/start.sh
 Restart=on-failure
 RestartSec=10
 Environment=PYTHONUNBUFFERED=1

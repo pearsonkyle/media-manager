@@ -68,7 +68,7 @@ function AddSheet({ r, ctx, onClose }) {
         <div className="mb-4 flex items-center gap-2 text-sm">
           <span className="text-zinc-400">Category</span>
           <Segmented size="sm" value={cat} onChange={setCat} options={[["movies", "Movies"], ["tv", "TV"]]} />
-          <span className="text-xs text-zinc-500">→ {cat === "movies" ? "/mnt/media/Movies" : "/mnt/media/TV Shows"}</span>
+          <span className="text-xs text-zinc-500">→ your {cat === "movies" ? "Movies" : "TV"} library</span>
         </div>
         {add.isError && <div className="mb-3"><ErrorBox error={add.error} /></div>}
         {add.isSuccess ? (

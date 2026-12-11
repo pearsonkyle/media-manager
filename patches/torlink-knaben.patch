@@ -1,0 +1,386 @@
+diff --git a/README.md b/README.md
+index bfb616b..587549a 100644
+--- a/README.md
++++ b/README.md
+@@ -45,9 +45,9 @@ A short, hand-picked list of trusted sources:
+ | Category | Sources |
+ | --- | --- |
+ | Games | FitGirl |
+-| Movies | YTS, The Pirate Bay, BitTorrented |
+-| TV | EZTV, The Pirate Bay, BitTorrented |
+-| Anime | Nyaa, SubsPlease |
++| Movies | YTS, The Pirate Bay, Knaben |
++| TV | EZTV, The Pirate Bay, Knaben |
++| Anime | Nyaa, SubsPlease, Knaben |
+ 
+ Games are the only category that can run code, so they come from FitGirl alone, a repacker with a long, trusted track record; everything else is plain video and subtitles. If a source is down, the search carries on without it, and torlink tells you which one is offline.
+ 
+diff --git a/src/cli/search.test.ts b/src/cli/search.test.ts
+index c31afba..828b7af 100644
+--- a/src/cli/search.test.ts
++++ b/src/cli/search.test.ts
+@@ -67,7 +67,7 @@ describe("runSearch", () => {
+     expect(searchMock.mock.calls.map(([source]) => source.id)).toEqual(movieSourceIds);
+     expect(execution.exitCode).toBe(0);
+     expect(execution.document.sources.yts).toEqual({ ok: true, count: 1, error: null, code: null });
+-    expect(execution.document.sources.bittorrented).toEqual({
++    expect(execution.document.sources.knaben).toEqual({
+       ok: false,
+       count: 0,
+       error: "source unavailable",
+diff --git a/src/sources/bittorrented.test.ts b/src/sources/bittorrented.test.ts
+deleted file mode 100644
+index 2a32f95..0000000
+--- a/src/sources/bittorrented.test.ts
++++ /dev/null
+@@ -1,64 +0,0 @@
+-import { describe, it, expect } from "vitest";
+-import { mapBittorrentedResults, bittorrented } from "./bittorrented";
+-
+-describe("mapBittorrentedResults", () => {
+-  it("maps an API row to a torrent result with a built magnet, tagged by source id", () => {
+-    const [r] = mapBittorrentedResults(
+-      [
+-        {
+-          torrent_infohash: "4E60BE2D0B87C93EA6FC20D123D74BF9E9379999",
+-          torrent_name: "Old School (2003)",
+-          torrent_total_size: 733698385,
+-          torrent_seeders: 41,
+-          torrent_leechers: 5,
+-          torrent_file_count: 6,
+-          torrent_created_at: "2026-01-23T22:28:03.159398+00:00",
+-        },
+-      ],
+-      "bittorrented",
+-    );
+-    expect(r).toMatchObject({
+-      infoHash: "4e60be2d0b87c93ea6fc20d123d74bf9e9379999",
+-      name: "Old School (2003)",
+-      sizeBytes: 733698385,
+-      seeders: 41,
+-      leechers: 5,
+-      numFiles: 6,
+-      source: "bittorrented",
+-    });
+-    expect(r!.magnet).toContain("xt=urn:btih:4e60be2d0b87c93ea6fc20d123d74bf9e9379999");
+-    expect(r!.added).toBe(Math.floor(Date.parse("2026-01-23T22:28:03.159398+00:00") / 1000));
+-  });
+-
+-  it("defaults missing seeders/size to 0", () => {
+-    const [r] = mapBittorrentedResults(
+-      [{ torrent_infohash: "a".repeat(40), torrent_name: "x", torrent_seeders: null }],
+-      "bittorrented",
+-    );
+-    expect(r).toMatchObject({ seeders: 0, leechers: 0, sizeBytes: 0 });
+-  });
+-
+-  it("drops rows without a valid 40-char info hash", () => {
+-    expect(
+-      mapBittorrentedResults(
+-        [{ torrent_name: "no hash" }, { torrent_infohash: "tooshort", torrent_name: "bad" }],
+-        "bittorrented",
+-      ),
+-    ).toEqual([]);
+-  });
+-
+-  it("falls back to the info hash when the name is missing", () => {
+-    const [r] = mapBittorrentedResults([{ torrent_infohash: "b".repeat(40) }], "bittorrented");
+-    expect(r!.name).toBe("b".repeat(40));
+-  });
+-});
+-
+-describe("bittorrented", () => {
+-  it("feeds Movies and TV only, never Games or Anime", () => {
+-    expect(bittorrented.id).toBe("bittorrented");
+-    expect(bittorrented.groups).toEqual(["Movies", "TV"]);
+-    expect(bittorrented.groups).not.toContain("Games");
+-    expect(bittorrented.groups).not.toContain("Anime");
+-    expect(bittorrented.reportsHealth).toBe(true);
+-  });
+-});
+diff --git a/src/sources/bittorrented.ts b/src/sources/bittorrented.ts
+deleted file mode 100644
+index 55f0e94..0000000
+--- a/src/sources/bittorrented.ts
++++ /dev/null
+@@ -1,91 +0,0 @@
+-import { fetchResilient, HttpError, USER_AGENT } from "../util/net";
+-import { buildMagnet } from "./magnet";
+-import type { SearchOptions, Source, SourceId, TorrentResult } from "./types";
+-
+-// BitTorrented is a general index (its own library plus a large DHT crawl).
+-// torlink takes its video type only and feeds it to Movies and TV. Anime stays
+-// with its dedicated sources (the API can't tell anime from any other video)
+-// and Games stays FitGirl's alone. Its JSON API returns real swarm counts, so
+-// reportsHealth is true.
+-const BASE = "https://bittorrented.com";
+-
+-// The index requires a real query (the API rejects fewer than 3 characters), so
+-// an empty browse returns nothing rather than erroring.
+-const MIN_QUERY = 3;
+-
+-interface BtResult {
+-  torrent_infohash?: string;
+-  torrent_name?: string;
+-  torrent_total_size?: number;
+-  torrent_seeders?: number | null;
+-  torrent_leechers?: number | null;
+-  torrent_file_count?: number;
+-  torrent_created_at?: string;
+-}
+-
+-interface BtResponse {
+-  results?: BtResult[];
+-}
+-
+-function toUnixSeconds(iso: string | undefined): number | undefined {
+-  if (!iso) return undefined;
+-  const ms = Date.parse(iso);
+-  return Number.isNaN(ms) ? undefined : Math.floor(ms / 1000);
+-}
+-
+-// Map the API rows to torlink results. Pure and exported so the mapping is tested
+-// without a live request. Rows without a valid 40-char info hash are dropped (a
+-// magnet needs one).
+-export function mapBittorrentedResults(results: BtResult[], id: SourceId): TorrentResult[] {
+-  const out: TorrentResult[] = [];
+-  for (const r of results) {
+-    const infoHash = r.torrent_infohash?.toLowerCase();
+-    if (!infoHash || !/^[a-f0-9]{40}$/.test(infoHash)) continue;
+-    const name = r.torrent_name || infoHash;
+-    out.push({
+-      infoHash,
+-      name,
+-      sizeBytes: r.torrent_total_size ?? 0,
+-      seeders: r.torrent_seeders ?? 0,
+-      leechers: r.torrent_leechers ?? 0,
+-      numFiles: r.torrent_file_count,
+-      source: id,
+-      magnet: buildMagnet(infoHash, name),
+-      added: toUnixSeconds(r.torrent_created_at),
+-    });
+-  }
+-  return out;
+-}
+-
+-async function search(query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
+-  const q = query.trim();
+-  if (q.length < MIN_QUERY) return [];
+-
+-  // Video only: keeps the category tabs plain video and structurally excludes
+-  // the index's other media types. One request per search.
+-  const params = new URLSearchParams({
+-    q,
+-    type: "video",
+-    limit: "50",
+-    sortBy: "seeders",
+-    sortOrder: "desc",
+-  });
+-  const res = await fetchResilient(`${BASE}/api/search/torrents?${params.toString()}`, {
+-    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+-    signal: opts.signal,
+-    retries: 1,
+-  });
+-  if (!res.ok) throw new HttpError(res.status, `BitTorrented returned ${res.status}`);
+-
+-  const json = (await res.json()) as BtResponse;
+-  return mapBittorrentedResults(json.results ?? [], "bittorrented");
+-}
+-
+-export const bittorrented: Source = {
+-  id: "bittorrented",
+-  label: "BitTorrented",
+-  groups: ["Movies", "TV"],
+-  homepage: BASE,
+-  reportsHealth: true,
+-  search,
+-};
+diff --git a/src/sources/knaben.test.ts b/src/sources/knaben.test.ts
+new file mode 100644
+index 0000000..8f5bda6
+--- /dev/null
++++ b/src/sources/knaben.test.ts
+@@ -0,0 +1,28 @@
++import { describe, expect, it } from "vitest";
++import { mapKnabenResults } from "./knaben";
++
++const H = "54DEC3E7B1169FAD5587D5A9E30FAFA92097EAB7";
++
++describe("mapKnabenResults", () => {
++  it("maps a hit, lower-casing the hash so it merges with other sources", () => {
++    const [r] = mapKnabenResults(
++      [{ hash: H, title: "Big Buck Bunny (2008) 720p", bytes: 78_000_000, seeders: 12, peers: 3,
++         magnetUrl: `magnet:?xt=urn:btih:${H}&dn=x`, date: "2011-03-07T00:00:00+00:00", categoryId: [3001000, 3000000] }],
++      "knaben",
++    );
++    expect(r).toMatchObject({ infoHash: H.toLowerCase(), seeders: 12, leechers: 3, sizeBytes: 78_000_000, source: "knaben" });
++    expect(r!.added).toBe(1299456000);
++    expect(r!.magnet.startsWith("magnet:")).toBe(true);
++  });
++
++  it("drops rows without a usable hash and rows outside video", () => {
++    expect(mapKnabenResults([{ hash: "nope", title: "x" }, { hash: null, title: "y" }], "knaben")).toEqual([]);
++    expect(mapKnabenResults([{ hash: H, title: "ubuntu.iso", categoryId: [4004000] }], "knaben")).toEqual([]);
++  });
++
++  it("builds a magnet when the API gives none", () => {
++    const [r] = mapKnabenResults([{ hash: H, title: "Some Show S01", categoryId: [2000000] }], "knaben");
++    expect(r!.magnet).toContain(H.toLowerCase());
++    expect(r!.seeders).toBe(0);
++  });
++});
+diff --git a/src/sources/knaben.ts b/src/sources/knaben.ts
+new file mode 100644
+index 0000000..7aa12f7
+--- /dev/null
++++ b/src/sources/knaben.ts
+@@ -0,0 +1,102 @@
++import { fetchResilient, HttpError, USER_AGENT } from "../util/net";
++import { buildMagnet } from "./magnet";
++import type { SearchOptions, Source, SourceId, TorrentResult } from "./types";
++
++// Knaben is a meta-index: one search over many public trackers (The Pirate Bay,
++// 1337x, Nyaa, EZTV, YTS and others), answered as JSON with real swarm counts,
++// so reportsHealth is true. Rows that also come from a built-in source carry the
++// same info hash and are folded together by dedupeResults.
++//
++// Only video is asked for: TV, Movies and Anime (Knaben's top-level category
++// ids), with adult and flagged-unsafe rows hidden by the API itself.
++const API = "https://api.knaben.org/v1";
++const HOME = "https://knaben.org";
++export const KNABEN_VIDEO_CATEGORIES = [2000000, 3000000, 6000000];
++const MIN_QUERY = 3;
++const PAGE = 100;
++
++interface KnabenHit {
++  hash?: string | null;
++  title?: string | null;
++  bytes?: number | null;
++  seeders?: number | null;
++  peers?: number | null;
++  magnetUrl?: string | null;
++  date?: string | null;
++  categoryId?: number[] | null;
++  tracker?: string | null;
++}
++
++interface KnabenResponse {
++  hits?: KnabenHit[];
++}
++
++function toUnixSeconds(iso: string | null | undefined): number | undefined {
++  if (!iso) return undefined;
++  const ms = Date.parse(iso);
++  return Number.isNaN(ms) ? undefined : Math.floor(ms / 1000);
++}
++
++// Pure and exported so the mapping is tested without a live request. Rows
++// without a 40-char hex info hash are dropped, never guessed at; a row outside
++// the video categories is dropped as well, in case the API ignores the filter.
++export function mapKnabenResults(hits: KnabenHit[], id: SourceId): TorrentResult[] {
++  const out: TorrentResult[] = [];
++  for (const h of hits) {
++    const infoHash = h.hash?.toLowerCase();
++    if (!infoHash || !/^[a-f0-9]{40}$/.test(infoHash)) continue;
++    const cats = h.categoryId ?? [];
++    if (cats.length && !cats.some((c) => KNABEN_VIDEO_CATEGORIES.includes(Math.floor(c / 1_000_000) * 1_000_000))) {
++      continue;
++    }
++    const name = h.title?.trim() || infoHash;
++    const magnet = h.magnetUrl?.startsWith("magnet:") ? h.magnetUrl : buildMagnet(infoHash, name);
++    out.push({
++      infoHash,
++      name,
++      sizeBytes: h.bytes ?? 0,
++      seeders: h.seeders ?? 0,
++      // Knaben's "peers" counts leechers (the swarm minus seeders).
++      leechers: h.peers ?? 0,
++      source: id,
++      magnet,
++      added: toUnixSeconds(h.date),
++    });
++  }
++  return out;
++}
++
++async function search(query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
++  const q = query.trim();
++  if (q.length < MIN_QUERY) return [];
++  const res = await fetchResilient(API, {
++    method: "POST",
++    headers: { "User-Agent": USER_AGENT, Accept: "application/json", "Content-Type": "application/json" },
++    body: JSON.stringify({
++      search_type: "100%",
++      search_field: "title",
++      query: q,
++      categories: KNABEN_VIDEO_CATEGORIES,
++      order_by: "seeders",
++      order_direction: "desc",
++      from: 0,
++      size: PAGE,
++      hide_unsafe: true,
++      hide_xxx: true,
++    }),
++    signal: opts.signal,
++    retries: 1,
++  });
++  if (!res.ok) throw new HttpError(res.status, `Knaben returned ${res.status}`);
++  const json = (await res.json()) as KnabenResponse;
++  return mapKnabenResults(json.hits ?? [], "knaben");
++}
++
++export const knaben: Source = {
++  id: "knaben",
++  label: "Knaben",
++  groups: ["Movies", "TV", "Anime"],
++  homepage: HOME,
++  reportsHealth: true,
++  search,
++};
+diff --git a/src/sources/registry.ts b/src/sources/registry.ts
+index 6b26ee4..6c2733b 100644
+--- a/src/sources/registry.ts
++++ b/src/sources/registry.ts
+@@ -1,6 +1,6 @@
+-import { bittorrented } from "./bittorrented";
+ import { eztv } from "./eztv";
+ import { fitgirl } from "./fitgirl";
++import { knaben } from "./knaben";
+ import { nyaa } from "./nyaa";
+ import { subsplease } from "./subsplease";
+ import { tpbMovies, tpbTv } from "./piratebay";
+@@ -15,7 +15,7 @@ const BUILT_IN: readonly Source[] = [
+   tpbTv,
+   nyaa,
+   subsplease,
+-  bittorrented,
++  knaben,
+ ];
+ 
+ // The built-in list, then the indexers the user added in config.json. One array,
+diff --git a/src/sources/types.ts b/src/sources/types.ts
+index 8dd985e..41bf2bf 100644
+--- a/src/sources/types.ts
++++ b/src/sources/types.ts
+@@ -6,7 +6,7 @@ export type BuiltInSourceId =
+   | "subsplease"
+   | "tpb-movies"
+   | "tpb-tv"
+-  | "bittorrented";
++  | "knaben";
+ 
+ // An indexer the user added in config.json is a source with an id of its own,
+ // built from the name they gave it (see config/indexers.ts), so an id is a
+diff --git a/src/ui/theme.ts b/src/ui/theme.ts
+index 7a4f7e1..123e69b 100644
+--- a/src/ui/theme.ts
++++ b/src/ui/theme.ts
+@@ -36,7 +36,7 @@ const SOURCE_STYLE: Record<BuiltInSourceId, { tag: string; color: string }> = {
+   subsplease: { tag: "SUB", color: "#b9a7e6" },
+   "tpb-movies": { tag: "TPB", color: "#5fd0c5" },
+   "tpb-tv": { tag: "TPB", color: "#5fd0c5" },
+-  bittorrented: { tag: "BT", color: "#7db8f0" },
++  knaben: { tag: "KNB", color: "#7db8f0" },
+ };
+ 
+ // Tolerant lookup: a source id may be absent (a pasted magnet / bare infohash) or

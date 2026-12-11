@@ -1,7 +1,7 @@
 """Point the organizer's llm module at the endpoints in config.toml, with model ids read from /v1/models."""
 import json, time, urllib.request
 
-import llm  # media-organizer/llm.py (on sys.path via config)
+import llm  # organizer/llm.py (on sys.path via config)
 
 from .config import CFG
 

@@ -12,3 +12,4 @@ frontend/dist/
 *.toml.local
 .env
 *.db
+vendor/

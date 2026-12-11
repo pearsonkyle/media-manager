@@ -1,13 +1,13 @@
-"""Organizer panel: runs ~/Programs/misc/media-organizer/organize.py (plan / apply) as a subprocess with its own venv,
+"""Organizer panel: runs organizer/organize.py (plan / apply) as a subprocess with the dashboard's venv,
 and reads its out/plan.tsv + out/report.md. The organizer itself is not modified."""
-import asyncio, collections, json, os, shutil, time
+import asyncio, collections, json, os, shutil, sys, time
 from pathlib import Path
 
 from . import library, plex, store
-from .config import DATA, ORGANIZER
+from .config import DATA, ORGANIZER, ORGANIZER_DATA
 
-OUT = ORGANIZER / "out"
-PY = ORGANIZER / ".venv" / "bin" / "python"
+OUT = ORGANIZER_DATA / "out"
+PY = Path(sys.executable)       # the dashboard's own venv has guessit etc.
 BACKUPS = DATA / "organizer-backups"
 state = dict(running=None, started=None, finished=None, rc=None, log="")
 _lock = asyncio.Lock()
@@ -69,7 +69,7 @@ def pipeline_conflicts(rows):
 async def _run(args, label):
     state.update(running=label, started=time.time(), finished=None, rc=None, log="")
     env = dict(os.environ, PYTHONUNBUFFERED="1")
-    p = await asyncio.create_subprocess_exec(str(PY), str(ORGANIZER / "organize.py"), *args, cwd=str(ORGANIZER),
+    p = await asyncio.create_subprocess_exec(str(PY), str(ORGANIZER / "organize.py"), *args, cwd=str(ORGANIZER_DATA),
                                              stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                                              stdin=asyncio.subprocess.DEVNULL, env=env)
     buf = []
