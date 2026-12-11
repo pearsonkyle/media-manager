@@ -94,6 +94,8 @@ def snapshot(max_age=30):
         sig = _signature()
         if _snap is None or sig != _sig:
             if sig[0] is None:
-                raise RuntimeError(f"Plex database not found in {PLEX_DB_DIR}")
+                # no Plex (or [plex] db_dir points elsewhere): the library falls back to the disk scan
+                return dict(shows={}, movies=[], loaded=time.time(), missing=True,
+                            freshness=dict(indexed=0, on_disk=0, ok=True))
             _snap, _sig = _load(), sig
         return _snap
