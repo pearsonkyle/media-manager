@@ -19,6 +19,7 @@ const Organizer = lazy(() => import("./pages/Organizer"));
 const Torrents = lazy(() => import("./pages/Torrents"));
 const Downloads = lazy(() => import("./pages/Downloads"));
 const Upgrades = lazy(() => import("./pages/Upgrades"));
+const Anime = lazy(() => import("./pages/Anime"));
 
 const NAV = [
   ["/", "Discover", Compass, true], ["/search", "Search", Search, true], ["/library", "Library", Library, true],
@@ -134,6 +135,7 @@ export default function App() {
             <Route path="/lib/:key" element={<ShowByLibrary />} />
             <Route path="/tmdbtv/:id" element={<ShowByTmdb />} />
             <Route path="/movie/:id" element={<Movie />} />
+            <Route path="/anime/:id" element={<Anime />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/torrents" element={<Torrents />} />
             <Route path="/downloads" element={<Downloads />} />

@@ -13,14 +13,14 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
-from . import config, discover, library, nlsearch, organizer, upgrades, pipeline, plex, qbit, store, tmdb, torrents, tvmaze
+from . import anilist, config, discover, library, nlsearch, organizer, upgrades, pipeline, plex, qbit, store, tmdb, torrents, tvmaze
 from .config import CFG, CACHE
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "frontend" / "dist"
 IMG_DIR = CACHE / "img"
 IMG_DIR.mkdir(parents=True, exist_ok=True)
-IMG_HOSTS = {"static.tvmaze.com", "image.tmdb.org"}
+IMG_HOSTS = {"static.tvmaze.com", "image.tmdb.org", "s4.anilist.co", "img.anili.st"}
 
 SERVER = {"lan_urls": [], "port": CFG["server"]["port"], "all": False}
 
@@ -121,6 +121,11 @@ async def auth(request: Request, call_next):
     if request.query_params.get("token"):
         resp.set_cookie("md_token", tok, httponly=True, samesite="lax", max_age=365 * 86400)
     return resp
+
+
+@app.exception_handler(anilist.AniListError)
+async def anilist_err(_req, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=502)
 
 
 @app.exception_handler(tvmaze.TVmazeError)
@@ -292,6 +297,61 @@ async def api_anime(media: str = "tv", sort: str = "popularity", page: int = 1, 
         raise HTTPException(400, "media must be tv or movie")
     res, pages = await tmdb.anime(media, sort, page, int(genre) if genre.isdigit() else None, langs)
     return dict(results=badges(res), pages=pages, page=page)
+
+
+# ---------------------------------------------------------------- AniList (anime)
+def _al_badge(c):
+    names = [x for x in {c["title"], c.get("romaji")} if x]
+    y = int(c["year"]) if c.get("year") else None
+    if c["kind"] == "movie":
+        hits = [h for n in names for h in library.in_library_movie(n, y)]
+        c["in_library"] = bool(hits)
+    else:
+        c["in_library"] = next((k for n in names if (k := library.in_library_tmdb_tv(None, n, y))), None)
+    return c
+
+
+@app.get("/api/anilist")
+async def api_anilist(view: str = "trending", media: str = "tv", genre: str = "", page: int = 1, q: str = ""):
+    d = await anilist.browse(view, media, genre, page, q.strip())
+    d["results"] = [_al_badge(c) for c in d["results"]]
+    return d
+
+
+@app.get("/api/anilist/schedule")
+async def api_anilist_schedule(days: int = 7, japan_only: bool = True):
+    items = await anilist.schedule(min(max(days, 1), 7), japan_only)
+    return dict(results=[_al_badge(c) for c in items], now=int(time.time()))
+
+
+@app.get("/api/anilist/{aid}")
+async def api_anilist_detail(aid: int):
+    c = _al_badge(await anilist.detail(aid))
+    c["match"] = await _al_match(c)
+    return c
+
+
+async def _al_match(c):
+    """The same title on TVmaze (shows) or TMDB (films), so the show page / missing episodes / torrents work."""
+    from difflib import SequenceMatcher
+    names = [x for x in dict.fromkeys([c["title"], c.get("romaji")] + (c.get("synonyms") or [])[:2]) if x]
+    y = int(c["year"]) if c.get("year") else None
+    try:
+        if c["kind"] == "movie" and tmdb.enabled():
+            for n in names:
+                for r in await tmdb.search(n, "movie"):
+                    ry = int(r["year"]) if r.get("year") else None
+                    if (not y or not ry or abs(ry - y) <= 1) and SequenceMatcher(None, library.norm(n), library.norm(r["title"])).ratio() > 0.8:
+                        return dict(kind="movie", tmdb_id=r["tmdb_id"], title=r["title"], year=r["year"])
+        elif c["kind"] == "tv":
+            for n in names:
+                for s in await tvmaze.search(n):
+                    sy = int(s["premiered"][:4]) if s.get("premiered") else None
+                    if (not y or not sy or abs(sy - y) <= 1) and SequenceMatcher(None, library.norm(n), library.norm(s["name"])).ratio() > 0.8:
+                        return dict(kind="tv", tvmaze_id=s["id"], title=s["name"], year=(s.get("premiered") or "")[:4])
+    except Exception:
+        return None
+    return None
 
 
 @app.get("/api/genres")

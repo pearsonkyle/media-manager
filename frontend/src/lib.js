@@ -85,4 +85,4 @@ export function sortCards(list, sort) {
 }
 
 export const detailPath = (c) =>
-  c.kind === "movie" ? `/movie/${c.tmdb_id ?? c.id}` : c.tvmaze_id ? `/show/${c.tvmaze_id}` : `/tmdbtv/${c.tmdb_id}`;
+  c.source === "anilist" ? `/anime/${c.anilist_id}` : c.kind === "movie" ? `/movie/${c.tmdb_id ?? c.id}` : c.tvmaze_id ? `/show/${c.tvmaze_id}` : `/tmdbtv/${c.tmdb_id}`;

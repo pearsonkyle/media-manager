@@ -55,6 +55,11 @@ Stop/remove: `systemctl --user disable --now media-dashboard`.
 ## Pages
 - **Discover**: TMDB trending, per streaming service (Netflix, Max, Disney+, Hulu, Prime, Apple TV+, Paramount+,
   Peacock, AMC+, Crunchyroll, Starz), TVmaze airing today / popular / top / new. "In library" badges.
+- **Discover → Anime**: AniList (default) with trending, this/next season, a 7-day airing schedule by day, top
+  rated, all-time popular, genre and series/film filters, and search. Each title opens an anime page with where it
+  streams (Crunchyroll, Netflix…), next-episode countdown, related titles, torrent search by romaji or English title,
+  and a link to the matching TVmaze/TMDB page (episodes, missing). A TMDB view is one tap away. AniList allows ~30
+  requests/min: responses are cached on disk and requests are paced.
 - **Search**: shows + movies, or "Ask AI" (the LLM plans queries and ranks real TVmaze results only).
 - **Library / Missing / show pages**: Plex DB (read from a copy) + a disk scan; completeness per season against
   TVmaze, with search links for missing episodes and seasons.

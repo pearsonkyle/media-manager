@@ -1,18 +1,19 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Flame, Radio, Tv, Sparkles, Trophy, Clapperboard, Swords, Search, X } from "lucide-react";
 import { api, cx, img, usePref } from "../lib";
-import { Button, Empty, ErrorBox, FilterRow, Input, Note, PageHeader, Segmented, Select, SkeletonGrid, Spinner, ToggleChip } from "../components/ui";
-import { PosterGrid } from "../components/Poster";
+import { Button, Chip, Empty, ErrorBox, FilterRow, Input, Note, PageHeader, Segmented, Select, SkeletonGrid, Spinner, ToggleChip } from "../components/ui";
+import { PosterCard, PosterGrid } from "../components/Poster";
+import { countdown } from "./Anime";
 import { useCardFilters } from "../components/CardFilters";
 
-function Results({ q, prefKey, extra, loadMore }) {
+function Results({ q, prefKey, extra, loadMore, render, genreFilter = true }) {
   const items = q.data?.pages ? q.data.pages.flatMap((p) => p.results) : q.data?.results;
-  const [controls, list] = useCardFilters(prefKey, items);
+  const [controls, list] = useCardFilters(prefKey, items, { genreFilter });
   return (
     <>
       <FilterRow>{extra}{controls}</FilterRow>
-      {q.isError ? <ErrorBox error={q.error} /> : q.isLoading ? <SkeletonGrid /> : !list.length ? <Empty>Nothing matches these filters.</Empty> : <PosterGrid items={list} />}
+      {q.isError ? <ErrorBox error={q.error} /> : q.isLoading ? <SkeletonGrid /> : !list.length ? <Empty>Nothing matches these filters.</Empty> : <PosterGrid items={list} render={render} />}
       {loadMore}
     </>
   );
@@ -71,9 +72,92 @@ function useDebounced(v, ms = 400) {
 const ANIME_GENRES = { tv: [["", "Any genre"], ["10759", "Action & Adventure"], ["35", "Comedy"], ["18", "Drama"], ["10765", "Sci-Fi & Fantasy"], ["9648", "Mystery"], ["10751", "Family"], ["10762", "Kids"]],
   movie: [["", "Any genre"], ["28", "Action"], ["12", "Adventure"], ["35", "Comedy"], ["18", "Drama"], ["14", "Fantasy"], ["878", "Science Fiction"], ["10749", "Romance"], ["9648", "Mystery"], ["10751", "Family"]] };
 
+const AL_GENRES = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mahou Shoujo", "Mecha", "Music", "Mystery",
+  "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"];
+
 function Anime() {
+  const [source, setSource] = usePref("anime:source", "anilist");
   const [text, setText] = useState("");
   const query = useDebounced(text.trim());
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Input icon={Search} value={text} onChange={(e) => setText(e.target.value)} placeholder="Search anime (Frieren, Ghibli, Mob Psycho…)" className="min-w-0 flex-1 sm:max-w-md" enterKeyHint="search" />
+        {text && <Button icon={X} onClick={() => setText("")} aria-label="Clear search" />}
+        <Segmented size="sm" value={source} onChange={setSource} options={[["anilist", "AniList"], ["tmdb", "TMDB"]]} />
+      </div>
+      {source === "anilist" ? <AnimeAniList query={query} /> : <AnimeTmdb query={query} />}
+    </>
+  );
+}
+
+function dayLabel(ts) {
+  const d = new Date(ts * 1000), t = new Date();
+  const diff = Math.round((new Date(d.toDateString()) - new Date(t.toDateString())) / 86400000);
+  return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+}
+
+function Schedule() {
+  const [all, setAll] = usePref("anime:sched:all", false);
+  const q = useQuery({ queryKey: ["anilist-schedule"], queryFn: () => api("/api/anilist/schedule"), refetchInterval: 15 * 60_000 });
+  const days = useMemo(() => {
+    const out = new Map();
+    for (const c of q.data?.results || []) {
+      if (!all && (c.popularity || 0) < 8000 && !c.in_library) continue;
+      const k = dayLabel(c.airing_at);
+      if (!out.has(k)) out.set(k, []);
+      out.get(k).push(c);
+    }
+    return [...out.entries()];
+  }, [q.data, all]);
+  const time = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return (
+    <>
+      <FilterRow>
+        <ToggleChip on={all} onClick={() => setAll(!all)}>Show niche titles too</ToggleChip>
+        <span className="shrink-0 text-xs text-zinc-500">Next 7 days, your local time. Japanese broadcast/stream times (subs usually land within hours).</span>
+      </FilterRow>
+      {q.isError ? <ErrorBox error={q.error} /> : q.isLoading ? <SkeletonGrid /> : !days.length ? <Empty>Nothing airing.</Empty> : days.map(([day, items]) => (
+        <section key={day} className="mb-6">
+          <h3 className="sticky top-0 z-10 -mx-4 mb-3 bg-zinc-950/90 px-4 py-2 text-sm font-bold backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">{day} <span className="font-normal text-zinc-500">{items.length}</span></h3>
+          <PosterGrid items={items} render={(c) => <PosterCard key={c.id} c={c} to={`/anime/${c.anilist_id}`} sub={`${time(c.airing_at)} · Ep ${c.airing_episode}${c.episodes ? `/${c.episodes}` : ""}`} />} />
+        </section>
+      ))}
+    </>
+  );
+}
+
+function AnimeAniList({ query }) {
+  const [view, setView] = usePref("anime:al:view", "trending");
+  const [media, setMedia] = usePref("anime:al:media", "tv");
+  const [genre, setGenre] = usePref("anime:al:genre", "");
+  const q = useInfiniteQuery({
+    enabled: query !== "" || view !== "schedule",
+    queryKey: ["anilist", query, view, media, genre],
+    queryFn: ({ pageParam }) => api(`/api/anilist?${new URLSearchParams({ q: query, view, media, genre, page: pageParam })}`),
+    initialPageParam: 1, getNextPageParam: (l) => (l.has_next && l.page < 15 ? l.page + 1 : undefined),
+  });
+  const season = q.data?.pages?.[0]?.season;
+  const views = [["trending", "Trending now"], ["season", "This season"], ["next", "Next season"], ["schedule", "Airing schedule"], ["top", "Top rated"], ["popular", "All-time popular"]];
+  if (!query && view === "schedule") return <><div className="mb-3"><Select label="Show" value={view} onChange={setView} options={views} /></div><Schedule /></>;
+  const nextLabel = (c) => c.next_episode ? `Ep ${c.next_episode} in ${countdown(c.next_airing)}` : null;
+  return (
+    <>
+      <Results q={q} prefKey="anime-al" genreFilter={false}
+        extra={query ? <span className="shrink-0 text-xs text-zinc-500">AniList matches for “{query}”</span> : <>
+          <Select label="Show" value={view} onChange={setView} options={views} />
+          <Segmented size="sm" value={media} onChange={setMedia} options={[["tv", "Series"], ["movie", "Films"], ["all", "All"]]} />
+          <Select label="Genre" value={genre} onChange={setGenre} options={[["", "Any genre"], ...AL_GENRES.map((g) => [g, g])]} />
+          {season && <Chip tone="blue">{season}</Chip>}
+        </>}
+        render={(c) => <PosterCard key={c.id} c={{ ...c, episode: nextLabel(c) }} to={`/anime/${c.anilist_id}`} />}
+        loadMore={q.hasNextPage && !q.isLoading && <div className="mt-6 text-center"><Button onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>{q.isFetchingNextPage ? <Spinner /> : "Load more"}</Button></div>} />
+      <p className="mt-6 text-xs text-zinc-600">Anime data from AniList. Tap a title for where it streams, episodes and torrents.</p>
+    </>
+  );
+}
+
+function AnimeTmdb({ query }) {
   const [media, setMedia] = usePref("anime:media", "tv");
   const [sort, setSort] = usePref("anime:sort", "popularity");
   const [genre, setGenre] = usePref("anime:genre", "");
@@ -88,11 +172,7 @@ function Anime() {
   const sorts = [["popularity", "Popular"], ...(media === "tv" ? [["airing", "Airing this week"]] : []), ["rating", "Top rated"], ["newest", "Newest"]];
   return (
     <>
-      <div className="mb-3 flex max-w-xl items-center gap-2">
-        <Input icon={Search} value={text} onChange={(e) => setText(e.target.value)} placeholder="Search anime (Frieren, Ghibli, Mob Psycho…)" className="flex-1" enterKeyHint="search" />
-        {text && <Button icon={X} onClick={() => setText("")} aria-label="Clear search" />}
-      </div>
-      <Results q={q} prefKey="anime"
+      <Results q={q} prefKey="anime" genreFilter={false}
         extra={query ? <span className="shrink-0 text-xs text-zinc-500">Anime matching “{query}” (series and films)</span> : <>
           <Segmented size="sm" value={media} onChange={setMedia} options={[["tv", "Series"], ["movie", "Films"]]} />
           <Select label="Order" value={s} onChange={setSort} options={sorts} />
