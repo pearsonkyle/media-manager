@@ -100,14 +100,29 @@ def _is_local(request: Request):
         return False
 
 
+SEEN: dict = {}   # other devices that reached the server: ip -> last time, let in?, browser (Settings shows it)
+
+
+def _seen(request, ok):
+    ip = request.client.host if request.client else "?"
+    if len(SEEN) > 50 and ip not in SEEN:
+        SEEN.pop(min(SEEN, key=lambda k: SEEN[k]["at"]))
+    SEEN[ip] = dict(at=time.time(), ok=ok, ua=request.headers.get("user-agent", "")[:160])
+
+
 @app.middleware("http")
 async def auth(request: Request, call_next):
-    if _is_local(request) or _from_lan(request):
+    if _is_local(request):
+        return await call_next(request)
+    if _from_lan(request):
+        _seen(request, True)
         return await call_next(request)
     tok = CFG["server"]["auth_token"]
     given = request.query_params.get("token") or request.cookies.get("md_token") or \
         request.headers.get("authorization", "").removeprefix("Bearer ").strip()
-    if not tok or not given or not secrets.compare_digest(given, tok):
+    ok = bool(tok and given and secrets.compare_digest(given, tok))
+    _seen(request, ok)
+    if not ok:
         return Response("<h2 style='font-family:sans-serif'>media-dashboard: open the phone link (with ?token=) "
                         "shown on the computer's Settings page.</h2>", status_code=401, media_type="text/html")
     if request.query_params.get("token") and request.method == "GET" and not request.url.path.startswith("/api/"):
@@ -228,7 +243,8 @@ async def access(request: Request):
     vpn, svc = await asyncio.gather(asyncio.to_thread(nordvpn_info), asyncio.to_thread(service_info))
     return dict(local=True, lan=out, config=str(config.CONFIG_FILE), all_interfaces=SERVER["all"],
                 trust_lan=bool(CFG["server"].get("trust_lan")), lan_nets=[str(n) for n in lan_nets()],
-                port=SERVER["port"], vpn=vpn, service=svc)
+                port=SERVER["port"], vpn=vpn, service=svc,
+                seen=sorted(({"ip": k, **v} for k, v in SEEN.items()), key=lambda d: -d["at"]))
 
 
 # ---------------------------------------------------------------- badges
@@ -995,7 +1011,8 @@ def main():
         except OSError as e:
             sys.exit(f"can't listen on 0.0.0.0:{a.port}: {e}")
         SERVER.update(port=a.port, all=True)
-        print(f"media-dashboard: http://127.0.0.1:{a.port} (listening on all interfaces; token required off-machine)",
+        print(f"media-dashboard: http://127.0.0.1:{a.port} (listening on all interfaces; "
+              f"{'wifi devices trusted' if CFG['server'].get('trust_lan') else 'token required off-machine'})",
               flush=True)
         for u in phone_urls():
             print(f"  phone: {u}/?token=<see Settings page or config.toml>", flush=True)

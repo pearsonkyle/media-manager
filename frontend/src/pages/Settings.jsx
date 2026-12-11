@@ -39,6 +39,7 @@ export default function SettingsPage() {
               </div>
             </div>
           ))}
+          <SeenDevices seen={acc.data.seen || []} refetch={acc.refetch} />
           </>}
       </section>
       <section className="rounded-2xl bg-zinc-900/60 p-5 text-sm ring-1 ring-white/5">
@@ -63,5 +64,34 @@ export default function SettingsPage() {
         )}
       </section>
     </>
+  );
+}
+
+function device(ua) {
+  const m = /iPhone|iPad|Android|Macintosh|Windows|Linux/.exec(ua || "");
+  const b = /CriOS|Chrome|FxiOS|Firefox|EdgiOS|Edg|Safari/.exec(ua || "");
+  const names = { CriOS: "Chrome", FxiOS: "Firefox", EdgiOS: "Edge", Edg: "Edge", Macintosh: "Mac" };
+  return [m && (names[m[0]] || m[0]), b && (names[b[0]] || b[0])].filter(Boolean).join(" · ") || "unknown";
+}
+
+function SeenDevices({ seen, refetch }) {
+  const ago = (t) => { const s = Date.now() / 1000 - t; return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+  return (
+    <div className="mt-5 border-t border-white/5 pt-4 text-sm">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="font-medium text-zinc-300">Devices seen since the last restart</h3>
+        <Button onClick={() => refetch()}>Refresh</Button>
+      </div>
+      {seen.length === 0
+        ? <p className="text-xs text-zinc-500">No other device has reached the server yet.</p>
+        : <ul className="space-y-1.5">
+            {seen.map((d) => (
+              <li key={d.ip} className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                <span className="font-mono text-zinc-200">{d.ip}</span><span>{device(d.ua)}</span><span>{ago(d.at)}</span>
+                {d.ok ? <Chip tone="ok">let in</Chip> : <Chip tone="bad">refused: not on a trusted network, no token</Chip>}
+              </li>))}
+          </ul>}
+      <p className="mt-2 text-xs text-zinc-500">A phone that can't load the page and isn't listed here never reached this computer: the block is on the phone or the router (see the README's phone checklist).</p>
+    </div>
   );
 }

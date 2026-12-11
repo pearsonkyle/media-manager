@@ -29,6 +29,17 @@ protects those too. A DHCP change doesn't need a restart.
 case. Fix it once with `nordvpn set lan-discovery on`. If ufw is active, allow the port from your LAN:
 `sudo ufw allow from 192.168.1.0/24 to any port 8765 proto tcp`.
 
+**One phone can't connect but other devices can?** Settings → "Devices seen" lists every device that reached the
+server. If the phone isn't there, the block is on the phone or the router:
+- Type `http://` explicitly. Browsers with "HTTPS-only" / "Always use secure connections" turn it into https, which fails.
+- A VPN on the phone (the NordVPN app, iCloud Private Relay, a work profile VPN) sends 192.168.x.x into the tunnel. In the
+  NordVPN app, turn on "LAN discovery" (or "Allow local network access") if it offers one, or disconnect it to test.
+- iPhone with Chrome/Firefox/Brave: Settings → Apps → *browser* → **Local Network** on (Safari doesn't need it).
+  iOS also offers "Limit IP Address Tracking" per wifi network; turn it off for your home network.
+- The phone must be on the same wifi, not a guest network (guest networks isolate clients) and not on mobile data
+  (iOS "Wi-Fi Assist", Android "switch to mobile data"). Its wifi address should start with 192.168.1.
+- Some routers have "AP/client isolation" on one band only (2.4 vs 5 GHz): try the other band.
+
 `start.sh` creates the Python venv on first run and rebuilds the React frontend when its sources changed (Node via nvm).
 
 ### Run it at boot (systemd --user)
