@@ -113,10 +113,10 @@ function Schedule() {
   const time = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   return (
     <>
-      <FilterRow>
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <ToggleChip on={all} onClick={() => setAll(!all)}>Show niche titles too</ToggleChip>
-        <span className="shrink-0 text-xs text-zinc-500">Next 7 days, your local time. Japanese broadcast/stream times (subs usually land within hours).</span>
-      </FilterRow>
+        <span className="min-w-0 text-xs text-zinc-500">Next 7 days, your local time. Japanese broadcast/stream times (subs usually land within hours).</span>
+      </div>
       {q.isError ? <ErrorBox error={q.error} /> : q.isLoading ? <SkeletonGrid /> : !days.length ? <Empty>Nothing airing.</Empty> : days.map(([day, items]) => (
         <section key={day} className="mb-6">
           <h3 className="sticky top-0 z-10 -mx-4 mb-3 bg-zinc-950/90 px-4 py-2 text-sm font-bold backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">{day} <span className="font-normal text-zinc-500">{items.length}</span></h3>

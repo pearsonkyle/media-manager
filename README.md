@@ -8,10 +8,15 @@ Works on desktop and on your phone (same wifi).
 
 | Phone | Desktop |
 |---|---|
-| <img src="docs/media/demo-mobile.gif" width="260"> | <img src="docs/media/desktop-discover.png" width="560"><br><img src="docs/media/desktop-upgrades-shows.png" width="560"> |
+| <img src="docs/media/demo-mobile.gif" width="260"> | <img src="docs/media/desktop-discover.png" width="560"><br><img src="docs/media/desktop-anime.png" width="560"><br><img src="docs/media/desktop-upgrades-shows.png" width="560"> |
 
-More in [`docs/media/`](docs/media): library, missing episodes, torrent search, downloads, organizer (desktop and
-mobile), plus the full demo reel `demo-mobile.mp4`.
+| Anime page (phone) | Airing schedule (tablet) | Needs a decision (tablet) |
+|---|---|---|
+| <img src="docs/media/mobile-anime-detail.png" width="220"> | <img src="docs/media/tablet-anime-schedule.png" width="300"> | <img src="docs/media/tablet-organizer.png" width="300"> |
+
+Every page is in [`docs/media/`](docs/media) for phone (`mobile-*`), tablet (`tablet-*`) and desktop (`desktop-*`):
+discover, anime, airing schedule, anime page, library, missing episodes, upgrades, torrent search, downloads and the
+organizer, plus the full demo reel `demo-mobile.mp4`.
 
 ## Start
     ./start.sh            # all interfaces (0.0.0.0): this computer + phones on your network
