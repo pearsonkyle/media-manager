@@ -1,0 +1,42 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+
+# Same versions as the reference machine (Pop!_OS 24.04, Python 3.12, Node 24), so a green run means it still works there.
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+      - run: bash -n setup.sh start.sh
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:demo
+
+  torlink:
+    # the pinned torlink commit + patches/ must still apply, build and pass its own tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - run: |
+          ref=$(grep -oP '^TORLINK_REF=\K\S+' setup.sh)
+          git clone -q https://github.com/baairon/torlink.git vendor/torlink
+          git -C vendor/torlink checkout -q "$ref"
+          git -C vendor/torlink apply ../../patches/torlink-knaben.patch
+          cd vendor/torlink && npm ci && npm run build && npx vitest run

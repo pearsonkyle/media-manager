@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { DEMO } from "./demo";
+
 export async function api(path, opts = {}) {
+  if (import.meta.env.VITE_DEMO === "1") return (await import("./demoApi")).demoApi(path, opts);
   const r = await fetch(path, {
     ...opts,
     headers: opts.body ? { "Content-Type": "application/json", ...(opts.headers || {}) } : opts.headers,
@@ -13,7 +16,7 @@ export async function api(path, opts = {}) {
   return body;
 }
 
-export const img = (u) => (u ? `/img?u=${encodeURIComponent(u)}` : null);
+export const img = (u) => (u ? (DEMO ? u : `/img?u=${encodeURIComponent(u)}`) : null);
 export const pad = (n) => String(n).padStart(2, "0");
 export const stripTags = (s) => (s || "").replace(/<[^>]+>/g, "");
 export function human(n) {

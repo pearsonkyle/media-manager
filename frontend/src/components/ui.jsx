@@ -4,9 +4,9 @@ import { cx } from "../lib";
 export function Segmented({ value, onChange, options, size = "md" }) {
   return (
     <div className="inline-flex shrink-0 rounded-xl bg-zinc-900 p-1 ring-1 ring-white/5">
-      {options.map(([k, label, Icon]) => (
-        <button key={k} onClick={() => onChange(k)}
-          className={cx("flex items-center gap-1.5 rounded-lg font-medium transition whitespace-nowrap",
+      {options.map(([k, label, Icon, name]) => (
+        <button key={k} onClick={() => onChange(k)} aria-pressed={value === k} aria-label={name || undefined} title={name || undefined}
+          className={cx("flex min-w-8 items-center justify-center gap-1.5 rounded-lg font-medium transition whitespace-nowrap",
             size === "sm" ? "min-h-8 px-2.5 py-1 text-xs" : "min-h-9 px-3 py-1.5 text-sm sm:min-h-0",
             value === k ? "bg-zinc-700/80 text-white shadow" : "text-zinc-400 hover:text-zinc-200")}>
           {Icon && <Icon size={14} />}{label}
@@ -72,6 +72,9 @@ export function Input({ className, icon: Icon, ...p }) {
 export const Spinner = ({ className }) => <Loader2 className={cx("animate-spin", className)} size={16} />;
 
 export function ErrorBox({ error, children }) {
+  if (error?.localOnly) {
+    return <div className="rounded-xl bg-zinc-900/60 p-4 text-sm text-zinc-400 ring-1 ring-white/5">{error.message}</div>;
+  }
   return (
     <div className="flex items-start gap-2 rounded-xl bg-red-500/10 p-3 text-sm text-red-300 ring-1 ring-red-500/30">
       <AlertTriangle size={16} className="mt-0.5 shrink-0" /><div>{error?.message || error}{children}</div>

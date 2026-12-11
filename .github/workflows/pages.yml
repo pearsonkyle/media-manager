@@ -1,0 +1,47 @@
+name: Demo site
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: "17 6 * * 1" }]   # weekly, to refresh the demo's trending lists
+  workflow_dispatch:
+
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      # Optional: refresh Discover lists when the repo has a TMDB_API_KEY secret. Otherwise the committed snapshot is used.
+      - name: Refresh demo data
+        env: { TMDB_API_KEY: "${{ secrets.TMDB_API_KEY }}" }
+        if: env.TMDB_API_KEY != ''
+        run: |
+          pip install -q -r requirements.txt
+          export MEDIA_DASHBOARD_CONFIG_DIR=$RUNNER_TEMP/conf MEDIA_DASHBOARD_DATA=$RUNNER_TEMP/data
+          mkdir -p $RUNNER_TEMP/conf $RUNNER_TEMP/media/{Movies,"TV Shows"}
+          printf '[paths]\nmedia_root = "%s/media"\nmovies = "%s/media/Movies"\ntv = "%s/media/TV Shows"\n' $RUNNER_TEMP $RUNNER_TEMP $RUNNER_TEMP > $RUNNER_TEMP/conf/config.toml
+          python -m app.main --port 8765 & sleep 8
+          python scripts/demo_snapshot.py --no-torrents || echo "snapshot failed; using the committed one"
+      - working-directory: frontend
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          npm ci
+          npm run build:demo
+          cp dist-demo/index.html dist-demo/404.html   # deep links on GitHub Pages
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: frontend/dist-demo }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

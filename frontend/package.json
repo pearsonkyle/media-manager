@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:demo": "VITE_DEMO=1 vite build --outDir dist-demo"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",

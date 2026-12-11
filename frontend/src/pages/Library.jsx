@@ -36,7 +36,7 @@ function Shows() {
         <Select label="Sort" value={sort} onChange={setSort} options={[["title", "A–Z"], ["missing", "Most missing"], ["pct", "Least complete"], ["year", "Newest"], ["rating", "Rating"], ["size", "Size on disk"], ["episodes", "Episodes"]]} />
         <Select value={filter} onChange={setFilter} options={[["all", `All (${all.length})`], ["incomplete", "Incomplete"], ["complete", "Complete"], ["running", "Still running"], ["noplex", "Not in Plex"], ["problems", "Needs attention"]]} />
         <ToggleChip on={onlyFav} onClick={() => setOnlyFav(!onlyFav)} icon={Heart}>Favorites</ToggleChip>
-        <Segmented size="sm" value={view} onChange={setView} options={[["grid", "", Grid3x3], ["list", "", List]]} />
+        <Segmented size="sm" value={view} onChange={setView} options={[["grid", "", Grid3x3, "Grid view"], ["list", "", List, "List view"]]} />
       </FilterRow>
       {q.isError ? <ErrorBox error={q.error} /> : q.isLoading ? <SkeletonGrid /> : !list.length ? <Empty>No shows match.</Empty> : view === "grid" ? (
         <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 sm:gap-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8">

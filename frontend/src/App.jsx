@@ -4,6 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Compass, Search, Library, ListX, Heart, Magnet, Download, Inbox, FolderCog, Settings, MoreHorizontal, X, ArrowUpCircle } from "lucide-react";
 import { SkeletonRows } from "./components/ui";
 import { api, cx } from "./lib";
+import { DEMO, REPO_URL } from "./demo";
+// only the demo build includes the placeholder page (and its screenshots)
+const LocalOnly = import.meta.env.VITE_DEMO === "1" ? lazy(() => import("./pages/LocalOnly")) : null;
 const Discover = lazy(() => import("./pages/Discover"));
 const SearchPage = lazy(() => import("./pages/Search"));
 const LibraryPage = lazy(() => import("./pages/Library"));
@@ -21,14 +24,36 @@ const Downloads = lazy(() => import("./pages/Downloads"));
 const Upgrades = lazy(() => import("./pages/Upgrades"));
 const Anime = lazy(() => import("./pages/Anime"));
 
-const NAV = [
+// [path, label, icon, on the phone's bottom bar]
+const NAV = DEMO ? [
+  ["/", "Discover", Compass, true], ["/search", "Search", Search, true], ["/torrents", "Torrents", Magnet, true],
+  ["/favorites", "Favorites", Heart, true], ["/library", "Library", Library], ["/missing", "Missing", ListX],
+  ["/upgrades", "Upgrades", ArrowUpCircle], ["/downloads", "Downloads", Download], ["/review", "Review", Inbox],
+  ["/organizer", "Organizer", FolderCog], ["/settings", "Settings", Settings],
+] : [
   ["/", "Discover", Compass, true], ["/search", "Search", Search, true], ["/library", "Library", Library, true],
   ["/missing", "Missing", ListX, true], ["/upgrades", "Upgrades", ArrowUpCircle], ["/favorites", "Favorites", Heart],
   ["/torrents", "Torrents", Magnet], ["/downloads", "Downloads", Download], ["/review", "Review", Inbox],
   ["/organizer", "Organizer", FolderCog], ["/settings", "Settings", Settings],
 ];
+const local = (page, el) => (DEMO ? <LocalOnly page={page} /> : el);
+
+function DemoBanner() {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/5 px-3 py-2 text-xs text-zinc-400 ring-1 ring-white/5">
+      <span className="rounded-md bg-accent px-1.5 py-0.5 font-bold text-zinc-950">DEMO</span>
+      <span className="min-w-0 flex-1">Browse, search and favorite. Your library, downloads and the organizer run on your own computer.</span>
+      <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">Get it →</a>
+    </div>
+  );
+}
 
 function StatusDots() {
+  if (DEMO) return <div className="text-xs text-zinc-500">Demo · runs in your browser</div>;
+  return <LiveStatusDots />;
+}
+
+function LiveStatusDots() {
   const { data, isError } = useQuery({ queryKey: ["status"], queryFn: () => api("/api/status"), refetchInterval: 30_000, staleTime: 10_000 });
   if (isError) return <div className="flex items-center gap-1.5 text-xs text-red-400"><i className="h-2 w-2 rounded-full bg-red-500" />backend down</div>;
   if (!data) return null;
@@ -52,7 +77,7 @@ function StatusDots() {
 }
 
 function useReviewCount() {
-  const { data } = useQuery({ queryKey: ["pipeline"], queryFn: () => api("/api/pipeline"), refetchInterval: 15_000, staleTime: 10_000 });
+  const { data } = useQuery({ queryKey: ["pipeline"], queryFn: () => api("/api/pipeline"), refetchInterval: 15_000, staleTime: 10_000, enabled: !DEMO });
   return (data?.counts?.review || 0) + (data?.counts?.failed || 0);
 }
 const Badge = ({ n }) => (n ? <span className="ml-auto rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-zinc-950">{n}</span> : null);
@@ -123,24 +148,25 @@ export default function App() {
       <Sidebar />
       <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 md:pb-10 lg:px-8">
         <div className="mx-auto max-w-[1700px]">
+          {DEMO && <DemoBanner />}
           <Suspense fallback={<SkeletonRows n={6} />}>
           <Routes>
             <Route path="/" element={<Discover />} />
             <Route path="/search" element={<SearchPage />} />
-            <Route path="/library" element={<LibraryPage />} />
-            <Route path="/missing" element={<Missing />} />
-            <Route path="/upgrades" element={<Upgrades />} />
+            <Route path="/library" element={local("library", <LibraryPage />)} />
+            <Route path="/missing" element={local("missing", <Missing />)} />
+            <Route path="/upgrades" element={local("upgrades", <Upgrades />)} />
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/show/:id" element={<ShowByTvmaze />} />
             <Route path="/lib/:key" element={<ShowByLibrary />} />
             <Route path="/tmdbtv/:id" element={<ShowByTmdb />} />
             <Route path="/movie/:id" element={<Movie />} />
             <Route path="/anime/:id" element={<Anime />} />
-            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings" element={local("settings", <SettingsPage />)} />
             <Route path="/torrents" element={<Torrents />} />
-            <Route path="/downloads" element={<Downloads />} />
-            <Route path="/review" element={<Review />} />
-            <Route path="/organizer" element={<Organizer />} />
+            <Route path="/downloads" element={local("downloads", <Downloads />)} />
+            <Route path="/review" element={local("review", <Review />)} />
+            <Route path="/organizer" element={local("organizer", <Organizer />)} />
             <Route path="*" element={<Discover />} />
           </Routes>
           </Suspense>

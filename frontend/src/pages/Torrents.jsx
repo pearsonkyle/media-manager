@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowUpCircle, Check, Download, Magnet, Search, Sprout, X } from "lucide-react";
 import { api, cx, human, pad, usePref } from "../lib";
+import { DEMO } from "../demo";
+
+const DEMO_FILMS = ["Big Buck Bunny", "Sintel", "Tears of Steel", "Elephants Dream"];   // Blender open movies (CC-BY)
 import { Button, Chip, Empty, ErrorBox, FilterRow, Input, Note, PageHeader, Segmented, Select, SkeletonRows, Spinner, ToggleChip } from "../components/ui";
 
 const CTX_KEYS = ["show", "season", "episode", "tvmaze", "title", "year", "tmdb", "kind", "ep_count"];
@@ -113,9 +116,14 @@ function Row({ r, onAdd }) {
           </div>
           {r.have && <div className="mt-1.5 text-xs text-amber-300/90"><HaveLine have={r.have} /></div>}
         </div>
+        {DEMO ? (
+          <a href={r.magnet} title="Open in your own torrent client" className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-semibold text-zinc-950">
+            <Magnet size={16} /><span className="hidden sm:inline">Magnet</span></a>
+        ) : (
         <Button variant={r.in_qbit ? "default" : "primary"} icon={Download} disabled={r.in_qbit} onClick={() => onAdd(r)} className="shrink-0 px-3">
           <span className="hidden sm:inline">{r.in_qbit ? "Added" : "Get"}</span>
         </Button>
+        )}
       </div>
     </div>
   );
@@ -179,6 +187,16 @@ export default function Torrents() {
         {unrelated > 0 && <ToggleChip on={showUnrelated} onClick={() => setShowUnrelated(!showUnrelated)}>Other titles ({unrelated})</ToggleChip>}
       </FilterRow>
       {ctxLabel && <div className="mb-3 text-xs text-zinc-500">For <span className="text-zinc-300">{ctxLabel}</span>. Results are checked against your library.</div>}
+      {DEMO && (
+        <div className="mb-4 rounded-xl bg-white/5 p-3 text-sm text-zinc-400 ring-1 ring-white/5">
+          <p>The demo has saved results for Blender's open movies (free to share). Installed, this searches every source live and sends
+            the pick straight to qBittorrent.</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">{DEMO_FILMS.map((f) => (
+            <Link key={f} to={`/torrents?${new URLSearchParams({ q: f, cat: "movies" })}`} className="rounded-full bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700">{f}</Link>))}
+          </div>
+        </div>
+      )}
+      {s.data?.demo && !s.data.results.length && <Empty>No saved results for this search in the demo. Try one of the films above.</Empty>}
       {!q && <Empty>Search for a show episode (<code>Show S02E05</code>), a season (<code>Show S02</code>) or a movie. Missing episodes link here directly.</Empty>}
       {s.isError && <ErrorBox error={s.error} />}
       {s.isFetching && !s.data && <div className="space-y-3"><div className="flex items-center gap-2 text-sm text-zinc-500"><Spinner />Searching every source… (up to 30 s)</div><SkeletonRows n={6} /></div>}
