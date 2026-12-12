@@ -48,6 +48,13 @@ On your phone (same wifi): open **Settings** and scan the QR code. Set `trust_la
 home network. Over Tailscale, `tailscale serve --bg --set-path /media http://127.0.0.1:8765` puts it at
 `https://<machine>.<tailnet>.ts.net/media/`; list your account in `tailscale_users` to skip the token. Can't connect? See [docs/troubleshooting.md](docs/troubleshooting.md).
 
+## Posters and upgrades
+- Posters for your own library come from the copies Plex keeps, stored as thumbnails in the dashboard's cache, so
+  they still show when TMDB or TVmaze are unreachable. Titles you don't own still load from those sites.
+- Click a missing episode to search for just that one.
+- Upgrading: tick the box to delete your lower-resolution copy. It is deleted only after the new file is filed and
+  measures higher (same running time, not a special edition or a multi-episode file); otherwise it waits in Review.
+
 ## Configuration
 Everything lives in `~/.config/media-dashboard/config.toml`; [config.example.toml](config.example.toml) documents
 each setting. The ones you'll likely change:

@@ -418,8 +418,8 @@ def _log_action(h):
     return on
 
 
-def apply_plan(h, root, plan):
-    done = filing.apply_rows(plan.rows, root, STOP_DIRS, journal_path(h), _log_action(h))
+def apply_plan(h, root, plan, replace_ok=()):
+    done = filing.apply_rows(plan.rows, root, STOP_DIRS, journal_path(h), _log_action(h), replace_ok)
     library.invalidate()
     return done
 
@@ -442,18 +442,23 @@ async def process(it):
             _set(h, state="failed", note="; ".join(ident["reasons"]))
             return
         doc = dict(plan.to_json(), identity=ident, root=str(root))
+        replace_ok, kept = [], ""
+        if AUTO_APPLY and store.kv_get(f"replace:{h}") and plan.info.get("duplicates"):
+            replace_ok, kept = await asyncio.to_thread(replace_lower, plan, ident["kind"], doc)
+            doc = dict(plan.to_json(), identity=ident, root=str(root))
         if plan.blockers or not AUTO_APPLY or not plan.rows:
             why = plan.blockers or (["auto-apply is off"] if not AUTO_APPLY else ["nothing to do"])
-            _set(h, state="review", plan=json.dumps(doc), note="; ".join(why))
+            _set(h, state="review", plan=json.dumps(doc), note="; ".join(why + ([kept] if kept else [])))
             return
         q = await qbit.torrents()
         busy = _busy(q, h, root)
         if busy:
             _set(h, state="finished", note=f"waiting: {busy}")
             return
-        await asyncio.to_thread(apply_plan, h, root, plan)
+        await asyncio.to_thread(apply_plan, h, root, plan, replace_ok)
         _set(h, state="filed", plan=json.dumps(doc), filed_to=plan.info.get("main") or "",
-             note=f"filed automatically ({ident.get('how')})")
+             note=f"filed automatically ({ident.get('how')})"
+                  + (f"; deleted {len(replace_ok)} lower-resolution file(s)" if replace_ok else ""))
     except filing.ApplyError as e:
         _set(h, state="failed", note=f"apply failed: {e}")
     except qbit.QbitError as e:
@@ -667,6 +672,43 @@ def resolve(plan, kind, resolutions, labels):
             if hit and not filing._same(Path(r["src"]), hit) and str(hit) not in replace_ok:
                 plan.block(f"{hit} already exists")
     return replace_ok
+
+
+def why_not_replace(plan, comparisons):
+    """"" if every library copy this download duplicates is safe to delete automatically, else the reason."""
+    new_eps = {(x["season"], e) for x in plan.info.get("episodes", []) for e in x["episodes"]}
+    for c in comparisons:
+        new, old = c["new"], c["old"]
+        name = Path(c["file"]).name
+        if not new.get("exists") or not old.get("exists"):
+            return f"couldn't measure {name}"
+        # quality = (real source, resolution tier, modern codec, bitrate, size)
+        nq, oq = new["quality"], old["quality"]
+        if not nq[0]:
+            return "the download is a CAM/TS source"
+        if not nq[1] or not oq[1] or nq[1] <= oq[1]:
+            return f"the download isn't a higher resolution than {name}"
+        a, b = new.get("duration_min"), old.get("duration_min")
+        if not a or not b or abs(a - b) > max(3, 0.1 * b):
+            return f"running time differs from {name} ({a} vs {b} min)"
+        if O.VERSION_TAG.search(Path(c["file"]).stem.replace(".", " ")):
+            return f"{name} looks like a special edition"
+        if c.get("season") is not None:
+            r = filing.parse_ep(Path(c["file"]), Path(c["file"]).parent)
+            if not r or not {(r[0], e) for e in r[1]} <= new_eps:
+                return f"{name} holds episodes the download doesn't"
+    return ""
+
+
+def replace_lower(plan, kind, doc):
+    """You asked for an upgrade: turn duplicate blockers into "delete the old copy", only if it is safe.
+    Returns (paths that may be deleted, reason nothing was)."""
+    comparisons = compare(doc)
+    why = why_not_replace(plan, comparisons)
+    if why:
+        return [], "kept your copy: " + why
+    ok = resolve(plan, kind, {c["src"]: "replace" for c in comparisons}, None)
+    return ([] if plan.blockers else ok), ""
 
 
 async def preview(h, body):

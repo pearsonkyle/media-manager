@@ -7,3 +7,4 @@ babelfish==0.6.1
 rebulk==6.0.4
 pymediainfo==7.0.1
 qrcode==8.2
+pillow==13.0.0

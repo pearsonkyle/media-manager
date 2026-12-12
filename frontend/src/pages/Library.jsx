@@ -102,6 +102,7 @@ function Movies() {
         <div className="divide-y divide-white/5 overflow-hidden rounded-2xl bg-zinc-900/60 ring-1 ring-white/5">
           {list.slice(0, limit).map((m, i) => (
             <Link key={m.file + i} to={m.tmdb_id ? `/movie/${m.tmdb_id}` : `/search?mode=movies&q=${encodeURIComponent(m.title)}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/5">
+              {m.image ? <img loading="lazy" src={img(m.image)} className="h-14 w-10 shrink-0 rounded-md object-cover" alt="" /> : <div className="h-14 w-10 shrink-0 rounded-md bg-zinc-800" />}
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{m.title} <span className="text-zinc-500">{m.year}</span></div>
                 <div className="truncate text-xs text-zinc-600">{m.file.replace(/^\/mnt\/media\/Movies\//, "")}</div>

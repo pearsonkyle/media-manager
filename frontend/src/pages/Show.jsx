@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ExternalLink, Magnet, Star, ChevronDown } from "lucide-react";
 import { api, cx, human, img, pad, stripTags, usePref } from "../lib";
 import { Button, Chip, ErrorBox, Input, Note, Progress, SkeletonRows, ToggleChip } from "../components/ui";
@@ -31,6 +31,7 @@ function Season({ d, c, name, onlyMissing }) {
   const eps = onlyMissing ? d.episodes.filter((e) => e.status === "missing") : d.episodes;
   if (onlyMissing && !eps.length) return null;
   const owned = !!c.key;
+  const navigate = useNavigate();
   return (
     <div className="overflow-hidden rounded-2xl bg-zinc-900/60 ring-1 ring-white/5">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-white/5">
@@ -47,8 +48,14 @@ function Season({ d, c, name, onlyMissing }) {
         <div className="divide-y divide-white/5 border-t border-white/5">
           {eps.map((e, i) => {
             const f = e.files?.[0];
+            const search = (e.status === "missing" || e.status === "not_in_library") && e.number != null && d.season !== 0
+              ? torrentLink(name, d.season, e.number, c.tvmaze_id) : null;
+            const open = search ? () => navigate(search) : undefined;
             return (
-              <div key={i} className={cx("grid grid-cols-[3rem_1fr_auto] items-center gap-3 px-4 py-2 text-sm sm:grid-cols-[3rem_1fr_7rem_14rem_5rem]",
+              <div key={i} onClick={open} role={search ? "link" : undefined} tabIndex={search ? 0 : undefined}
+                onKeyDown={search ? (ev) => ev.key === "Enter" && open() : undefined}
+                title={search ? "Search torrents for this episode" : undefined}
+                className={cx(search && "cursor-pointer hover:bg-white/10", "grid grid-cols-[3rem_1fr_auto] items-center gap-3 px-4 py-2 text-sm sm:grid-cols-[3rem_1fr_7rem_14rem_5rem]",
                 e.status === "missing" && "bg-red-500/5", e.status === "upcoming" && "opacity-50", e.status === "extra" && "bg-sky-500/5")}>
                 <span className="text-xs text-zinc-500">{e.number != null ? `E${pad(e.number)}` : "SP"}</span>
                 <div className="min-w-0">
@@ -64,8 +71,7 @@ function Season({ d, c, name, onlyMissing }) {
                   {f && <>{f.res || "?"} {f.codec} · {human(f.size)}{e.files.length > 1 && <Chip className="ml-1">{e.files.length} copies</Chip>}{!f.in_plex && <Chip tone="warn" className="ml-1">not in Plex</Chip>}</>}
                 </div>
                 <div className="hidden text-right sm:block">
-                  {(e.status === "missing" || e.status === "not_in_library") && e.number != null && d.season !== 0 &&
-                    <Link to={torrentLink(name, d.season, e.number, c.tvmaze_id)}><Chip tone="blue"><Magnet size={11} />search</Chip></Link>}
+                  {search && <Link to={search} onClick={(ev) => ev.stopPropagation()}><Chip tone="blue"><Magnet size={11} />search</Chip></Link>}
                 </div>
               </div>
             );

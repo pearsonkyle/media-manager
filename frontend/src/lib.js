@@ -19,7 +19,8 @@ export async function api(path, opts = {}) {
   return body;
 }
 
-export const img = (u) => (u ? (DEMO ? u : `${BASE}/img?u=${encodeURIComponent(u)}`) : null);
+// "/api/..." is a poster served by this computer; anything else goes through the image cache
+export const img = (u) => (u ? (DEMO ? u : u.startsWith("/api/") ? BASE + u : `${BASE}/img?u=${encodeURIComponent(u)}`) : null);
 export const pad = (n) => String(n).padStart(2, "0");
 export const stripTags = (s) => (s || "").replace(/<[^>]+>/g, "");
 export function human(n) {

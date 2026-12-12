@@ -13,7 +13,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
-from . import anilist, config, discover, library, nlsearch, organizer, upgrades, pipeline, plex, qbit, store, tmdb, torrents, tvmaze
+from . import anilist, config, discover, library, nlsearch, organizer, upgrades, pipeline, plex, qbit, store, tmdb, torrents, tvmaze, posters
 from .config import CFG, CACHE
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,6 +73,7 @@ async def lifespan(_app):
         except Exception as e:
             print(f"library build failed: {e}", file=sys.stderr)
         upgrades.start_probe()
+        asyncio.get_running_loop().run_in_executor(None, posters.warm)
         await warm_missing(CFG["missing"]["include_specials"])
 
     async def hourly():
@@ -480,7 +481,7 @@ async def api_tvshow(tid: int, specials: bool = False):
                  seasons=[seasons[k] for k in sorted(seasons)])
     c["watch"] = (tm or {}).get("watch")
     c["tmdb_id"] = (tm or {}).get("tmdb_id")
-    return c
+    return _local_show(c)
 
 
 @app.get("/api/tmdb/tv/{tid}/resolve")
@@ -497,7 +498,12 @@ async def api_movie(tid: int):
     m = await tmdb.movie(tid)
     if not m:
         raise HTTPException(404, "movie not found")
-    return badge(m)
+    out = badge(m)
+    for hit in library.in_library_movie(out.get("title") or "", int(out["year"]) if out.get("year") else None, tid):
+        sm = posters.url("movie", hit.get("id"))
+        if sm:
+            return dict(out, image=sm, image_hd=posters.url("movie", hit["id"], "lg"))
+    return out
 
 
 # ---------------------------------------------------------------- library / missing
@@ -529,7 +535,7 @@ async def api_library_shows():
             res[f.get("res") or "?"] = res.get(f.get("res") or "?", 0) + 1
         out.append(dict(key=sh["key"], title=sh["title"], year=sh["year"], in_plex=sh["plex_id"] is not None,
                         episodes=len(sh["eps"]), folders=sorted(sh["folders"]), tvmaze_id=c.get("tvmaze_id"),
-                        image=(c.get("show") or {}).get("image"), missing=c.get("missing"), aired=c.get("aired"),
+                        image=posters.show_url(sh["key"]) or (c.get("show") or {}).get("image"), missing=c.get("missing"), aired=c.get("aired"),
                         status=c.get("status"), genres=(c.get("show") or {}).get("genres", []),
                         network=(c.get("show") or {}).get("network"), rating=(c.get("show") or {}).get("rating"),
                         size=sum(f.get("size") or 0 for f in files), res=res, warning=c.get("warning"),
@@ -541,7 +547,8 @@ async def api_library_shows():
 async def api_library_movies():
     idx = await asyncio.to_thread(library.get)
     return dict(results=[{k: m.get(k) for k in ("title", "year", "file", "res", "codec", "size", "in_plex",
-                                                  "duration", "bitrate")} | {"tmdb_id": m["ext"].get("tmdb")}
+                                                  "duration", "bitrate")} | {"tmdb_id": m["ext"].get("tmdb"),
+                                                  "image": posters.url("movie", m.get("id"))}
                          for m in idx["movies"]])
 
 
@@ -554,7 +561,7 @@ async def api_library_show(key: str, specials: bool = False):
     c = await library.completeness(sh, specials)
     if c.get("tvmaze_id"):
         c["watch"] = ((await _tmdb_for_tvmaze(await tvmaze.show_full(c["tvmaze_id"]))) or {}).get("watch")
-    return c
+    return _local_show(c)
 
 
 @app.post("/api/library/map")
@@ -588,7 +595,12 @@ async def api_library_refresh():
 @app.get("/api/favorites")
 async def fav_list():
     rows = store.db().execute("select * from favorites order by ts desc").fetchall()
-    return [dict(r) | {"data": json.loads(r["data"] or "{}")} for r in rows]
+    out = [dict(r) | {"data": json.loads(r["data"] or "{}")} for r in rows]
+    await asyncio.to_thread(library.get)
+    for f in out:
+        if f["kind"] == "libshow":
+            f["image"] = posters.show_url(f["ref"]) or f["image"]
+    return out
 
 
 @app.post("/api/favorites")
@@ -613,6 +625,20 @@ async def fav_del(kind: str, ref: str):
 
 
 # ---------------------------------------------------------------- images
+@app.get("/api/library/poster/{kind}/{pid}")
+async def library_poster(kind: str, pid: int, size: str = "sm"):
+    f = await asyncio.to_thread(posters.thumbnail, kind, pid, size)
+    if not f:
+        raise HTTPException(404, "no poster")
+    return FileResponse(f, headers={"Cache-Control": "private, max-age=2592000"})
+
+
+def _local_show(c):
+    """A show page you own uses Plex's poster."""
+    sm, lg = posters.show_url(c.get("key")), posters.show_url(c.get("key"), "lg")
+    return dict(c, show=dict(c.get("show") or {}, image=sm, image_hd=lg)) if sm and lg else c
+
+
 @app.get("/img")
 async def img(u: str):
     host = urlparse(u).hostname or ""
@@ -675,6 +701,7 @@ async def api_torrent_add(body: dict):
                it.get("episode"), it.get("tvmaze_id"), it.get("tmdb_id"), body.get("name"), magnet, time.time()))
     c.commit()
     await qbit.add(magnet, cat)
+    store.kv_set(f"replace:{h}", body.get("replace") is True)   # you acknowledged replacing the old copy
     c.execute("""insert into items (hash, name, category, source, state, updated_ts) values (?,?,?,?,?,?)
                  on conflict(hash) do update set state='downloading', category=excluded.category,
                  updated_ts=excluded.updated_ts, finished_ts=null, plan=null, filed_to=null, note=null,

@@ -53,8 +53,9 @@ def _load():
         scheme, _, val = tag.partition("://")
         ext.setdefault(mid, {})[scheme] = val
     shows = {}
-    for sid, title, year, guid in q("select id,title,year,guid from metadata_items where metadata_type=2"):
-        shows[sid] = dict(id=sid, title=title, year=year, guid=guid, ext=ext.get(sid, {}), episodes=[])
+    for sid, title, year, guid, phash, thumb in q("""select id,title,year,guid,hash,user_thumb_url from metadata_items
+                                                  where metadata_type=2"""):
+        shows[sid] = dict(hash=phash, thumb=thumb, id=sid, title=title, year=year, guid=guid, ext=ext.get(sid, {}), episodes=[])
     rows = q("""select ep.id, ep.title, ep."index", se."index", se.parent_id, p.file, m.width, m.height,
                        m.video_codec, m.bitrate, p.size, m.duration, ep.originally_available_at
                 from metadata_items ep
@@ -68,12 +69,12 @@ def _load():
                                                    height=h, codec=codec, bitrate=br, size=size, duration=dur,
                                                    res=res_label(w, h)))
     movies = []
-    for mid, title, year, guid, f, w, h, codec, br, size, dur in q("""
+    for mid, title, year, guid, f, w, h, codec, br, size, dur, phash, thumb in q("""
             select mi.id, mi.title, mi.year, mi.guid, p.file, m.width, m.height, m.video_codec, m.bitrate,
-                   p.size, m.duration
+                   p.size, m.duration, mi.hash, mi.user_thumb_url
             from metadata_items mi join media_items m on m.metadata_item_id=mi.id and m.deleted_at is null
             join media_parts p on p.media_item_id=m.id where mi.metadata_type=1"""):
-        movies.append(dict(id=mid, title=title, year=year, guid=guid, ext=ext.get(mid, {}), file=f, width=w,
+        movies.append(dict(hash=phash, thumb=thumb, id=mid, title=title, year=year, guid=guid, ext=ext.get(mid, {}), file=f, width=w,
                            height=h, codec=codec, bitrate=br, size=size, duration=dur, res=res_label(w, h)))
     c.close()
     files = [e["file"] for s in shows.values() for e in s["episodes"]] + [m["file"] for m in movies]

@@ -62,11 +62,13 @@ function AddSheet({ r, ctx, onClose }) {
   const qc = useQueryClient();
   const [cat, setCat] = useState(r.category);
   const [ok, setOk] = useState(!r.have);
+  // only offer to delete the old copy when this release isn't known to be the same or lower resolution
+  const replaces = !!r.have && r.upgrade !== false;
   const add = useMutation({
     mutationFn: () => api("/api/torrents/add", {
       method: "POST",
       body: {
-        magnet: r.magnet, category: cat, name: r.name,
+        magnet: r.magnet, category: cat, name: r.name, replace: replaces && ok,
         intent: cat === "movies"
           ? { kind: "movie", title: ctx.title || r.q.title, year: Number(ctx.year) || r.q.year || null, tmdb_id: Number(ctx.tmdb) || null }
           : { kind: r.q.kind === "episode" ? "episode" : "season", show: ctx.show || r.q.title, season: r.q.season ?? (ctx.season != null ? Number(ctx.season) : null),
@@ -88,7 +90,8 @@ function AddSheet({ r, ctx, onClose }) {
             <b>Already in your library.</b> <HaveLine have={r.have} />
             {r.upgrade === true && <div className="mt-1 text-emerald-300">This release is a higher resolution, so it would be an upgrade.</div>}
             {r.upgrade === false && <div className="mt-1">This is not a higher resolution than what you have.</div>}
-            <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} className="accent-amber-500" />Download anyway (as an upgrade)</label>
+            <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} className="accent-amber-500" />{replaces ? "Upgrade: download, then permanently delete my lower-resolution copy" : "Download anyway"}</label>
+            {replaces && <div className="mt-1 text-xs text-amber-200/70">The old file is deleted only after the new one is filed and measures at a higher resolution. Otherwise it waits in Review.</div>}
           </div>
         )}
         <div className="mb-4 flex items-center gap-2 text-sm">
@@ -175,12 +178,16 @@ export default function Torrents() {
   const s = useQuery({ queryKey: ["tsearch", params.toString()], queryFn: () => api(`/api/torrents/search?${params}`), enabled: !!q.trim(), staleTime: 300_000, retry: false });
 
   const all = s.data?.results || [];
+  // searching for one episode: season packs are opt-in
+  const [packs, setPacks] = useState(false);
+  const isPack = (r) => !!ctx.episode && r.q.kind !== "episode";
+  const packCount = all.filter(isPack).length;
   const list = useMemo(() => {
-    let l = all.filter((r) => (showUnrelated || r.related) && (!hideLow || !r.q.low) && (!hideDead || r.seeders > 0) && (res === "any" || r.q.res === res));
+    let l = all.filter((r) => (showUnrelated || r.related) && (!hideLow || !r.q.low) && (!hideDead || r.seeders > 0) && (res === "any" || r.q.res === res) && (packs || !isPack(r)));
     const by = { best: (a, b) => b.score - a.score, seeders: (a, b) => b.seeders - a.seeders, size_desc: (a, b) => b.size - a.size,
       size_asc: (a, b) => a.size - b.size, new: (a, b) => (b.added || 0) - (a.added || 0) }[sort];
     return [...l].sort(by);
-  }, [all, sort, res, hideLow, hideDead, showUnrelated]);
+  }, [all, sort, res, hideLow, hideDead, showUnrelated, packs, ctx.episode]);
   const unrelated = all.filter((r) => !r.related).length;
   const sources = Object.entries(s.data?.sources || {});
 
@@ -208,6 +215,7 @@ export default function Torrents() {
         <ToggleChip on={hideLow} onClick={() => setHideLow(!hideLow)}>Hide CAM/TS</ToggleChip>
         <ToggleChip on={hideDead} onClick={() => setHideDead(!hideDead)}>Hide 0 seeders</ToggleChip>
         {unrelated > 0 && <ToggleChip on={showUnrelated} onClick={() => setShowUnrelated(!showUnrelated)}>Other titles ({unrelated})</ToggleChip>}
+        {packCount > 0 && <ToggleChip on={packs} onClick={() => setPacks(!packs)}>Season packs ({packCount})</ToggleChip>}
       </FilterRow>
       {ctxLabel && <div className="mb-3 text-xs text-zinc-500">For <span className="text-zinc-300">{ctxLabel}</span>. Results are checked against your library.</div>}
       {DEMO && !q.trim() && (
