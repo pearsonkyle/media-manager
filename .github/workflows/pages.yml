@@ -35,7 +35,7 @@ jobs:
           npm ci
           npm run build:demo
           cp dist-demo/index.html dist-demo/404.html   # deep links on GitHub Pages
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: frontend/dist-demo }
 
   deploy:
