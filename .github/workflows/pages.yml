@@ -12,9 +12,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: frontend/package-lock.json }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       # Optional: refresh Discover lists when the repo has a TMDB_API_KEY secret. Otherwise the committed snapshot is used.
       - name: Refresh demo data
@@ -35,7 +35,7 @@ jobs:
           npm ci
           npm run build:demo
           cp dist-demo/index.html dist-demo/404.html   # deep links on GitHub Pages
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@v3
         with: { path: frontend/dist-demo }
 
   deploy:
@@ -44,4 +44,4 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - id: d
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
