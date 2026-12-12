@@ -9,7 +9,8 @@ A static build of the UI that runs entirely in the browser, published to GitHub 
 | Anime tab, airing schedule, anime pages | Live from AniList |
 | Show search and show pages | Live from TVmaze |
 | Favorites | Saved in the visitor's browser |
-| Torrents | Saved results for Blender's open movies, as magnet links |
+| TV torrents | Live from EZTV (the one torrent source that allows browser requests), as magnet links |
+| Other torrent searches | Links that open the search on Knaben, The Pirate Bay, Nyaa or AnimeTosho; saved results for Blender's open movies |
 
 Library, Missing, Upgrades, Downloads, Review, Organizer and Settings show what they do, with a screenshot.
 

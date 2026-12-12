@@ -1,6 +1,6 @@
 // Static demo (npm run build:demo): no backend. Answers the dashboard's API from
 //  1. a recorded snapshot (demo-data/*.json, made by scripts/demo_snapshot.py; no library data in it),
-//  2. public APIs that allow browser requests: TVmaze (shows) and AniList (anime),
+//  2. public APIs that allow browser requests: TVmaze (shows), AniList (anime), EZTV (TV torrents),
 //  3. the browser's localStorage (favorites).
 // Everything that needs your own computer (library, downloads, organizer...) throws a LocalOnly error.
 import { LocalOnly } from "./demo";
@@ -192,6 +192,79 @@ const LOCAL = [
   [/^\/api\/nlsearch/, "Ask AI"], [/^\/api\/access/, "Phone access"],
 ];
 
+// ---------------------------------------------------------------- EZTV (live TV torrents)
+// EZTV is the one torrent source that allows browser requests. It has no text search, only an IMDb
+// id lookup, so the show comes from TVmaze first (same as torlink, which matches EZTV's own feed).
+const SXE = /\bS(\d{1,4})(?:[ ._-]?E(\d{1,4}))?\b/i;
+const HDR = /\b(HDR10\+?|HDR|DV|DoVi|Dolby[ ._-]?Vision)\b/i;
+const LOW = /\b(cam|camrip|hdcam|ts|hdts|telesync|tc|telecine)\b/i;
+const W = { res: { "2160p": 10, "1080p": 30, "720p": 15 }, codec: { x265: 10, x264: 8 }, source: { "Blu-ray": 10, Web: 10, HDTV: 3 } };   // = [bestfit] defaults
+const showKey = (t) => (t || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/&/g, "and").replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, "");
+
+function quality(name) {
+  const n = name.replace(/[._]/g, " ");
+  const m = n.match(SXE), hdr = n.match(HDR), res = (n.match(/\b(2160p|1080p|720p|576p|540p|480p)\b/i)?.[1] || (/\b4k\b/i.test(n) ? "2160p" : "")).toLowerCase();
+  const season = m ? +m[1] : null, episode = m?.[2] ? +m[2] : null;
+  return {
+    res, season, episode, kind: episode != null ? "episode" : season != null ? "season" : "tv",
+    codec: /x265|h ?265|hevc/i.test(n) ? "x265" : /x264|h ?264|avc/i.test(n) ? "x264" : "",
+    source: /blu-?ray|bdrip|brrip/i.test(n) ? "Blu-ray" : /web-?dl|webrip|\bweb\b|amzn|dsnp|hmax/i.test(n) ? "Web" : /hdtv/i.test(n) ? "HDTV" : "",
+    hdr: hdr ? hdr[1].toUpperCase().replace(/DOLBY[ -]?VISION/, "DV") : "", low: LOW.test(n.replace(/-/g, " ")), complete: /\bcomplete\b/i.test(n),
+  };
+}
+
+function score(r) {   // app/torrents.py score(), default weights
+  const q = r.q, seeds = r.seeders || 0;
+  let s = (W.res[q.res] || 0) + (W.codec[q.codec] || 0) + (W.source[q.source] || 0) + (q.low ? -100 : 0) + 6 * Math.log10(seeds + 1) + (seeds ? 0 : -40);
+  const gb = r.size / 1e9, [lo, hi] = [0.3, 3];
+  if (q.kind === "episode" && gb > 0 && (gb < lo || gb > hi)) s -= 15 * Math.min(2, Math.abs(Math.log2(gb / (gb < lo ? lo : hi))));
+  return Math.round(s * 10) / 10;
+}
+
+async function eztvPage(imdb, page) {
+  const r = await fetch(`https://eztvx.to/api/get-torrents?imdb_id=${imdb}&limit=100&page=${page}`);
+  if (!r.ok) throw new Error(`EZTV returned ${r.status}`);
+  return r.json();
+}
+
+async function eztvSearch(p) {
+  const query = (p.get("q") || "").trim(), base = { query, category: p.get("cat"), demo: true, live: true };
+  const title = (p.get("show") || query.split(SXE)[0]).replace(/\b(19|20)\d\d\s*$/, "").trim();
+  const sxe = query.match(SXE), season = p.get("season") ? +p.get("season") : sxe ? +sxe[1] : null;
+  const episode = p.get("episode") ? +p.get("episode") : sxe?.[2] ? +sxe[2] : null;
+  let show;
+  try {
+    show = p.get("tvmaze") ? await tvmaze(`/shows/${p.get("tvmaze")}`) : await tvmaze(`/singlesearch/shows?q=${encodeURIComponent(title)}`);
+  } catch { show = null; }   // TVmaze answers 404 when nothing matches
+  if (!show || (!p.get("tvmaze") && showKey(show.name) !== showKey(title)) || !show.externals?.imdb)
+    return { ...base, sources: { eztv: { ok: true, count: 0 } }, results: [], show: null };
+  const imdb = show.externals.imdb.replace(/^tt/, "");
+  let rows = [];
+  try {
+    const first = await eztvPage(imdb, 1);
+    const pages = Math.min(5, Math.ceil((first.torrents_count || 0) / 100));
+    rows = [first, ...(await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => eztvPage(imdb, i + 2).catch(() => ({})))))]
+      .flatMap((d) => d.torrents || []);
+  } catch (e) {
+    return { ...base, sources: { eztv: { ok: false, error: String(e.message || e) } }, results: [], show: show.name };
+  }
+  const seen = new Set(), results = [];
+  for (const t of rows) {
+    const hash = (t.hash || "").toLowerCase(), name = t.title || t.filename || "";
+    if (!hash || seen.has(hash) || !t.magnet_url) continue;
+    seen.add(hash);
+    const q = quality(name);
+    if (q.season == null && +t.season) { q.season = +t.season; q.episode = +t.episode || null; q.kind = q.episode ? "episode" : "season"; }
+    if (season != null && q.season !== season) continue;                         // "Show S02" / "Show S02E05"
+    if (episode != null && q.episode != null && q.episode !== episode) continue;   // keep that season's packs
+    const r = { hash, name, size: +t.size_bytes || 0, seeders: t.seeds || 0, leechers: t.peers || 0, source: "eztv",
+      magnet: t.magnet_url, added: t.date_released_unix, q, related: true, category: "tv" };
+    r.score = score(r);
+    results.push(r);
+  }
+  return { ...base, sources: { eztv: { ok: true, count: results.length } }, results, show: show.name };
+}
+
 export async function demoApi(url, opts = {}) {
   const u = new URL(url, "https://demo.invalid");
   const path = u.pathname, p = u.searchParams, method = (opts.method || "GET").toUpperCase();
@@ -228,6 +301,7 @@ export async function demoApi(url, opts = {}) {
   if (path === "/api/anilist") return alBrowse(p);
   if (path.startsWith("/api/anilist/")) return alDetail(path.split("/")[3]);
   if (path === "/api/torrents/search") {
+    if (["tv", "all"].includes(p.get("cat") || "all")) return eztvSearch(p);
     return { query: p.get("q"), category: p.get("cat"), sources: {}, results: [], demo: true };
   }
   if (path.startsWith("/api/movie/") || path.startsWith("/api/tmdb/")) throw new LocalOnly("Details for this title");

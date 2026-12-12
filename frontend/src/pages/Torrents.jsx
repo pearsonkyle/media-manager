@@ -1,11 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowUpCircle, Check, Download, Magnet, Search, Sprout, X } from "lucide-react";
+import { AlertTriangle, ArrowUpCircle, Check, Download, ExternalLink, Magnet, Search, Sprout, X } from "lucide-react";
 import { api, cx, human, pad, usePref } from "../lib";
 import { DEMO } from "../demo";
 
 const DEMO_FILMS = ["Big Buck Bunny", "Sintel", "Tears of Steel", "Elephants Dream"];   // Blender open movies (CC-BY)
+
+// Demo only: torrent sites block searches from other web pages, so link to each site's own search instead.
+const KNABEN_CAT = { movies: 3000000, tv: 2000000, anime: 6000000 };
+const SITES = {
+  knaben: ["Knaben", (q, c) => `https://knaben.org/search/${encodeURIComponent(q)}/${KNABEN_CAT[c] || 0}/1/seeders`],
+  tpb: ["Pirate Bay", (q) => `https://thepiratebay.org/search.php?${new URLSearchParams({ q, cat: "200" })}`],
+  nyaa: ["Nyaa", (q) => `https://nyaa.si/?${new URLSearchParams({ f: "0", c: "1_0", q })}`],
+  animetosho: ["AnimeTosho", (q) => `https://animetosho.org/search?${new URLSearchParams({ q })}`],
+};
+const SITES_FOR = { all: ["knaben", "tpb", "nyaa"], movies: ["knaben", "tpb"], tv: ["knaben", "tpb"], anime: ["nyaa", "animetosho", "knaben"] };
+
+function SearchElsewhere({ q, cat }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+      <span>Search “{q}” on</span>
+      {(SITES_FOR[cat] || SITES_FOR.all).map((k) => {
+        const [name, url] = SITES[k];
+        return <a key={k} href={url(q, cat)} target="_blank" rel="noreferrer noopener"
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-zinc-800 px-3 text-zinc-200 hover:bg-zinc-700">{name}<ExternalLink size={12} /></a>;
+      })}
+    </div>
+  );
+}
 import { Button, Chip, Empty, ErrorBox, FilterRow, Input, Note, PageHeader, Segmented, Select, SkeletonRows, Spinner, ToggleChip } from "../components/ui";
 
 const CTX_KEYS = ["show", "season", "episode", "tvmaze", "title", "year", "tmdb", "kind", "ep_count"];
@@ -173,7 +196,7 @@ export default function Torrents() {
 
   return (
     <div>
-      <PageHeader title="Torrents" sub="torlink's sources (plus your own indexers), sent to qBittorrent" />
+      <PageHeader title="Torrents" sub={DEMO ? "Live TV search on EZTV, plus links to search the big torrent sites" : "torlink's sources (plus your own indexers), sent to qBittorrent"} />
       <form onSubmit={submit} className="mb-3 flex gap-2">
         <Input icon={Search} value={text} onChange={(e) => setText(e.target.value)} placeholder="Show S02E05, Movie 1999…" className="flex-1" autoFocus={!q} />
         <Button variant="primary" type="submit" icon={Magnet}>Search</Button>
@@ -187,16 +210,19 @@ export default function Torrents() {
         {unrelated > 0 && <ToggleChip on={showUnrelated} onClick={() => setShowUnrelated(!showUnrelated)}>Other titles ({unrelated})</ToggleChip>}
       </FilterRow>
       {ctxLabel && <div className="mb-3 text-xs text-zinc-500">For <span className="text-zinc-300">{ctxLabel}</span>. Results are checked against your library.</div>}
-      {DEMO && (
+      {DEMO && !q.trim() && (
         <div className="mb-4 rounded-xl bg-white/5 p-3 text-sm text-zinc-400 ring-1 ring-white/5">
-          <p>The demo has saved results for Blender's open movies (free to share). Installed, this searches every source live and sends
-            the pick straight to qBittorrent.</p>
+          <p>In the demo, TV searches run live on EZTV, and Blender's open movies (free to share) have saved results. For anything
+            else, open the search on a torrent site. Installed, it searches every source at once and sends the pick straight to qBittorrent.</p>
           <div className="mt-2 flex flex-wrap gap-1.5">{DEMO_FILMS.map((f) => (
             <Link key={f} to={`/torrents?${new URLSearchParams({ q: f, cat: "movies" })}`} className="rounded-full bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700">{f}</Link>))}
           </div>
         </div>
       )}
-      {s.data?.demo && !s.data.results.length && <Empty>No saved results for this search in the demo. Try one of the films above.</Empty>}
+      {DEMO && q.trim() && <SearchElsewhere q={q.trim()} cat={cat} />}
+      {s.data?.demo && !s.data.results.length && <Empty>{s.data.live
+        ? (s.data.show ? `EZTV has nothing for ${s.data.show} matching this search.` : "EZTV only knows TV shows, and none matched this name. Try the sites above.")
+        : <>The demo can't search this live. Try the sites above, or an open movie: {DEMO_FILMS.map((f, i) => <span key={f}>{i ? ", " : ""}<Link className="text-accent hover:underline" to={`/torrents?${new URLSearchParams({ q: f, cat: "movies" })}`}>{f}</Link></span>)}.</>}</Empty>}
       {!q && <Empty>Search for a show episode (<code>Show S02E05</code>), a season (<code>Show S02</code>) or a movie. Missing episodes link here directly.</Empty>}
       {s.isError && <ErrorBox error={s.error} />}
       {s.isFetching && !s.data && <div className="space-y-3"><div className="flex items-center gap-2 text-sm text-zinc-500"><Spinner />Searching every source… (up to 30 s)</div><SkeletonRows n={6} /></div>}
@@ -208,7 +234,7 @@ export default function Torrents() {
           </div>
           {sources.length > 0 && sources.filter(([, v]) => !v.ok).length * 2 > sources.length && <div className="mb-3"><Note>Most sources are offline right now (hover one for the reason). Check your connection or try again in a minute.</Note></div>}
           <div className="space-y-2">{list.map((r) => <Row key={r.hash} r={r} onAdd={setAdding} />)}</div>
-          {!list.length && <Empty>No results{all.length ? " match the filters" : ""}.</Empty>}
+          {!list.length && !(s.data.demo && !all.length) && <Empty>No results{all.length ? " match the filters" : ""}.</Empty>}
         </>
       )}
       {adding && <AddSheet r={adding} ctx={ctx} onClose={() => setAdding(null)} />}
