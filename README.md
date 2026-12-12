@@ -45,7 +45,8 @@ plus the full demo reel `demo-mobile.mp4`.
     ./setup.sh --service       # optional: start at boot (systemd --user)
 
 On your phone (same wifi): open **Settings** and scan the QR code. Set `trust_lan = true` to skip the token on your
-home network. Can't connect? See [docs/troubleshooting.md](docs/troubleshooting.md).
+home network. Over Tailscale, `tailscale serve --bg --set-path /media http://127.0.0.1:8765` puts it at
+`https://<machine>.<tailnet>.ts.net/media/`; list your account in `tailscale_users` to skip the token. Can't connect? See [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Configuration
 Everything lives in `~/.config/media-dashboard/config.toml`; [config.example.toml](config.example.toml) documents

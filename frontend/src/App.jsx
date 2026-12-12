@@ -48,9 +48,29 @@ function DemoBanner() {
   );
 }
 
+// The demo has no computer behind it, so every connection shows as down.
+const DEMO_DOTS = ["Drive", "Plex", "qBit", "LLM", "TMDB", "VPN"].map((n) => [n, "bad", "Not connected in the demo"]);
+
 function StatusDots() {
-  if (DEMO) return <div className="text-xs text-zinc-500">Demo · runs in your browser</div>;
+  if (DEMO) return (
+    <div className="space-y-1">
+      <Dots items={DEMO_DOTS} />
+      <div className="text-xs text-zinc-500">Demo · runs in your browser</div>
+    </div>
+  );
   return <LiveStatusDots />;
+}
+
+function Dots({ items }) {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-500">
+      {items.map(([n, s, t]) => (
+        <span key={n} title={t} className="inline-flex items-center gap-1.5">
+          <i className={cx("h-2 w-2 rounded-full", s === "ok" ? "bg-emerald-500" : s === "warn" ? "bg-amber-500" : "bg-red-500")} />{n}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function LiveStatusDots() {
@@ -64,16 +84,9 @@ function LiveStatusDots() {
     ["qBit", data.qbittorrent.ok ? "ok" : "bad", data.qbittorrent.version || data.qbittorrent.error],
     ["LLM", llm.length ? "ok" : "bad", llm.join(", ") || "no model reachable"],
     ["TMDB", data.tmdb ? "ok" : "warn", data.tmdb ? "configured" : "no API key"],
+    ...(data.vpn ? [["VPN", data.vpn.connected ? "ok" : "bad", data.vpn.connected ? `NordVPN: ${data.vpn.server}` : "NordVPN is disconnected"]] : []),
   ];
-  return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-500">
-      {items.map(([n, s, t]) => (
-        <span key={n} title={t} className="inline-flex items-center gap-1.5">
-          <i className={cx("h-2 w-2 rounded-full", s === "ok" ? "bg-emerald-500" : s === "warn" ? "bg-amber-500" : "bg-red-500")} />{n}
-        </span>
-      ))}
-    </div>
-  );
+  return <Dots items={items} />;
 }
 
 function useReviewCount() {

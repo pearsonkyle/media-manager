@@ -3,9 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { DEMO } from "./demo";
 
+// Sub-path this page was opened under (`tailscale serve --set-path /media`), else "".
+export const BASE = /^\/media(\/|$)/.test(window.location.pathname) ? "/media" : "";
+
 export async function api(path, opts = {}) {
   if (import.meta.env.VITE_DEMO === "1") return (await import("./demoApi")).demoApi(path, opts);
-  const r = await fetch(path, {
+  const r = await fetch(BASE + path, {
     ...opts,
     headers: opts.body ? { "Content-Type": "application/json", ...(opts.headers || {}) } : opts.headers,
     body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body,
@@ -16,7 +19,7 @@ export async function api(path, opts = {}) {
   return body;
 }
 
-export const img = (u) => (u ? (DEMO ? u : `/img?u=${encodeURIComponent(u)}`) : null);
+export const img = (u) => (u ? (DEMO ? u : `${BASE}/img?u=${encodeURIComponent(u)}`) : null);
 export const pad = (n) => String(n).padStart(2, "0");
 export const stripTags = (s) => (s || "").replace(/<[^>]+>/g, "");
 export function human(n) {

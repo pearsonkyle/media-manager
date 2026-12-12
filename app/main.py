@@ -92,12 +92,33 @@ async def lifespan(_app):
 app = FastAPI(title="media-dashboard", lifespan=lifespan)
 
 
+class StripPrefix:
+    """Serve /media/... like /..., so the same build works behind a sub-path proxy and directly."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and (scope["path"] == "/media" or scope["path"].startswith("/media/")):
+            scope = dict(scope, path=scope["path"][6:] or "/")
+        await self.app(scope, receive, send)
+
+
 # ---------------------------------------------------------------- auth: this computer is trusted, others need the token
 def _is_local(request: Request):
     try:
-        return ipaddress.ip_address(request.client.host).is_loopback
+        # anything relayed by a proxy (tailscale serve) is another device, not this computer
+        return ipaddress.ip_address(request.client.host).is_loopback and "x-forwarded-for" not in request.headers
     except Exception:
         return False
+
+
+def _is_tailnet_owner(request: Request):
+    """`tailscale serve` names the caller's account (and discards client-supplied copies of the header).
+    Only believed from the proxy on this computer, and never for cross-site browser requests."""
+    users = CFG["server"].get("tailscale_users") or []
+    return (request.client.host == "127.0.0.1" and request.headers.get("tailscale-user-login") in users
+            and request.headers.get("sec-fetch-site") != "cross-site")
 
 
 SEEN: dict = {}   # other devices that reached the server: ip -> last time, let in?, browser (Settings shows it)
@@ -114,7 +135,7 @@ def _seen(request, ok):
 async def auth(request: Request, call_next):
     if _is_local(request):
         return await call_next(request)
-    if _from_lan(request):
+    if _is_tailnet_owner(request) or _from_lan(request):
         _seen(request, True)
         return await call_next(request)
     tok = CFG["server"]["auth_token"]
@@ -129,13 +150,18 @@ async def auth(request: Request, call_next):
         # the QR link: remember the token in a cookie and drop it from the address bar (history, screenshots, shares)
         from urllib.parse import urlencode
         rest = urlencode([(k, v) for k, v in request.query_params.multi_items() if k != "token"])
-        resp = Response(status_code=303, headers={"location": request.url.path + (f"?{rest}" if rest else ""),
+        # `tailscale serve --set-path /media` strips the prefix before we see it: put it back.
+        prefix = "/media" if "x-forwarded-host" in request.headers else ""
+        resp = Response(status_code=303, headers={"location": prefix + request.url.path + (f"?{rest}" if rest else ""),
                                                   "cache-control": "no-store"})
     else:
         resp = await call_next(request)
     if request.query_params.get("token"):
         resp.set_cookie("md_token", tok, httponly=True, samesite="lax", max_age=365 * 86400)
     return resp
+
+
+app.add_middleware(StripPrefix)   # added last, so it runs before auth
 
 
 @app.exception_handler(anilist.AniListError)
@@ -189,7 +215,7 @@ async def status():
             qb = dict(ok=r.status_code == 200, version=r.text)
     except Exception as e:
         qb["error"] = f"qBittorrent unreachable ({e.__class__.__name__})"
-    return dict(drive=dict(mounted=library.mounted(), path=CFG["paths"]["media_root"]), plex=plex_s, qbittorrent=qb, llm=_llm_status["v"], tmdb=tmdb.enabled(),
+    return dict(drive=dict(mounted=library.mounted(), path=CFG["paths"]["media_root"]), plex=plex_s, qbittorrent=qb, llm=_llm_status["v"], tmdb=tmdb.enabled(), vpn=await asyncio.to_thread(vpn_status),
                 index=discover.state, missing={k: v for k, v in missing_state.items() if k != "results"})
 
 
@@ -202,6 +228,17 @@ def _cmd(*args, timeout=3):
     except Exception:
         return None
     return _re.sub(r"\x1b\[[0-9;]*[A-Za-z]|^[\s\-\\|/]*\r", "", out, flags=_re.M)
+
+
+def vpn_status():
+    """NordVPN connection for the status dot; None when the nordvpn CLI isn't installed."""
+    import re
+    out = _cmd("nordvpn", "status")
+    if out is None:
+        return None
+    get = lambda k: (m.group(1).strip() if (m := re.search(rf"{k}:\s*(.+)", out)) else "")
+    return dict(connected=get("Status") == "Connected",
+                server=" · ".join(x for x in (get("Hostname"), get("City"), get("Country")) if x))
 
 
 def nordvpn_info():
@@ -1017,7 +1054,7 @@ def main():
         for u in phone_urls():
             print(f"  phone: {u}/?token=<see Settings page or config.toml>", flush=True)
         import uvicorn
-        uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[s])
+        uvicorn.Server(uvicorn.Config(app, log_level="warning", proxy_headers=False)).run(sockets=[s])
         return
     lan = []
     if a.lan:
@@ -1053,7 +1090,7 @@ def main():
     for u in SERVER["lan_urls"]:
         print(f"  phone (same wifi): {u}/?token=<see Settings page or config.toml>", flush=True)
     import uvicorn
-    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+    server = uvicorn.Server(uvicorn.Config(app, log_level="warning", proxy_headers=False))
     server.run(sockets=socks)
 
 

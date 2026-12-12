@@ -7,6 +7,8 @@ port = 8765
 auth_token = ""
 # Let devices on your home wifi/ethernet in without the token (docker, Tailscale and VPN addresses still need it).
 trust_lan = false
+# Behind `tailscale serve --set-path /media`: Tailscale accounts that need no token.
+# tailscale_users = ["you@example.com"]
 
 [paths]
 media_root = "/mnt/media"
