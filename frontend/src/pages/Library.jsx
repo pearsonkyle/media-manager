@@ -34,7 +34,7 @@ function Shows() {
       <FilterRow>
         <Input icon={Search} value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter shows…" className="min-w-40 sm:w-56" />
         <Select label="Sort" value={sort} onChange={setSort} options={[["title", "A–Z"], ["missing", "Most missing"], ["pct", "Least complete"], ["year", "Newest"], ["rating", "Rating"], ["size", "Size on disk"], ["episodes", "Episodes"]]} />
-        <Select value={filter} onChange={setFilter} options={[["all", `All (${all.length})`], ["incomplete", "Incomplete"], ["complete", "Complete"], ["running", "Still running"], ["noplex", "Not in Plex"], ["problems", "Needs attention"]]} />
+        <Select name="Show filter" value={filter} onChange={setFilter} options={[["all", `All (${all.length})`], ["incomplete", "Incomplete"], ["complete", "Complete"], ["running", "Still running"], ["noplex", "Not in Plex"], ["problems", "Needs attention"]]} />
         <ToggleChip on={onlyFav} onClick={() => setOnlyFav(!onlyFav)} icon={Heart}>Favorites</ToggleChip>
         <Segmented size="sm" value={view} onChange={setView} options={[["grid", "", Grid3x3, "Grid view"], ["list", "", List, "List view"]]} />
       </FilterRow>
@@ -95,7 +95,7 @@ function Movies() {
       <FilterRow>
         <Input icon={Search} value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter movies…" className="min-w-40 sm:w-56" />
         <Select label="Sort" value={sort} onChange={setSort} options={[["title", "A–Z"], ["year", "Newest"], ["size", "Largest"], ["res", "Bitrate"]]} />
-        <Select value={res} onChange={setRes} options={[["", "Any quality"], ["4K", "4K"], ["1080p", "1080p"], ["720p", "720p"], ["576p", "576p"], ["540p", "540p"], ["SD", "SD"], ["noplex", "Not in Plex"]]} />
+        <Select name="Quality" value={res} onChange={setRes} options={[["", "Any quality"], ["4K", "4K"], ["1080p", "1080p"], ["720p", "720p"], ["576p", "576p"], ["540p", "540p"], ["SD", "SD"], ["noplex", "Not in Plex"]]} />
         <span className="text-xs text-zinc-500">{list.length} movies</span>
       </FilterRow>
       {q.isError ? <ErrorBox error={q.error} /> : q.isLoading ? <SkeletonRows /> : (

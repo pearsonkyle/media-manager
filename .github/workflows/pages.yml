@@ -16,10 +16,11 @@ jobs:
         with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
-      # Optional: refresh Discover lists when the repo has a TMDB_API_KEY secret. Otherwise the committed snapshot is used.
+      # Weekly (or by hand), re-record the Discover lists when the repo has a TMDB_API_KEY secret.
+      # Pushes reuse the committed snapshot so the site is live in about a minute.
       - name: Refresh demo data
         env: { TMDB_API_KEY: "${{ secrets.TMDB_API_KEY }}" }
-        if: env.TMDB_API_KEY != ''
+        if: env.TMDB_API_KEY != '' && github.event_name != 'push'
         run: |
           pip install -q -r requirements.txt
           export MEDIA_DASHBOARD_CONFIG_DIR=$RUNNER_TEMP/conf MEDIA_DASHBOARD_DATA=$RUNNER_TEMP/data
@@ -35,7 +36,7 @@ jobs:
           npm ci
           npm run build:demo
           cp dist-demo/index.html dist-demo/404.html   # deep links on GitHub Pages
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: frontend/dist-demo }
 
   deploy:
@@ -44,4 +45,4 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - id: d
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -53,7 +53,7 @@ function TorrentCard({ t }) {
               <button className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-white/5" onClick={() => { act("recheck"); setMenu(false); }}><RefreshCw size={15} />Force recheck</button>
               <div className="flex items-center gap-2 px-2.5 py-2">
                 <span className="text-zinc-400">Category</span>
-                <select value={t.category || ""} onChange={(e) => { act("category", { category: e.target.value }); setMenu(false); }} className="flex-1 rounded bg-zinc-900 px-1.5 py-1 outline-none">
+                <select aria-label="Category" value={t.category || ""} onChange={(e) => { act("category", { category: e.target.value }); setMenu(false); }} className="min-h-8 flex-1 rounded bg-zinc-900 px-1.5 py-1 outline-none">
                   <option value="movies">movies</option><option value="tv">tv</option><option value="">(none: Incoming)</option>
                 </select>
               </div>
@@ -171,7 +171,7 @@ function InterfaceForm({ s }) {
         Current: {s.interface ? <Chip tone="ok">{s.interface}</Chip> : <Chip tone="warn"><ShieldAlert size={11} />Any interface (not bound to the VPN)</Chip>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={pick} onChange={(x) => { setPick(x); setConfirm(false); }}
+        <Select name="Network interface for qBittorrent" value={pick} onChange={(x) => { setPick(x); setConfirm(false); }}
           options={[["", "Any interface"], ...s.interfaces.map((i) => [i, vpn.includes(i) ? `${i} (VPN)` : i])]} />
         {pick !== s.interface && !confirm && <Button onClick={() => setConfirm(true)}>Change…</Button>}
       </div>

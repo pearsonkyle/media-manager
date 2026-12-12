@@ -40,10 +40,10 @@ const local = (page, el) => (DEMO ? <LocalOnly page={page} /> : el);
 
 function DemoBanner() {
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/5 px-3 py-2 text-xs text-zinc-400 ring-1 ring-white/5">
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/5 px-3 py-1.5 text-xs text-zinc-400 ring-1 ring-white/5">
       <span className="rounded-md bg-accent px-1.5 py-0.5 font-bold text-zinc-950">DEMO</span>
       <span className="min-w-0 flex-1">Browse, search and favorite. Your library, downloads and the organizer run on your own computer.</span>
-      <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">Get it →</a>
+      <a href={REPO_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center rounded-lg px-2 font-medium text-accent ring-1 ring-accent/30 hover:bg-accent/10">Get it →</a>
     </div>
   );
 }

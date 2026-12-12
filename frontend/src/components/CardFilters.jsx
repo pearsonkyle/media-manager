@@ -28,8 +28,8 @@ export function useCardFilters(key, items, { sorts = [["default", "Default"], ["
   const controls = (
     <>
       <Select label="Sort" value={sort} onChange={setSort} options={sorts} />
-      {genreFilter && genres.length > 1 && <Select value={genres.includes(genre) ? genre : ""} onChange={setGenre} options={[["", "All genres"], ...genres]} />}
-      {kinds.size > 1 && <Select value={kind} onChange={setKind} options={[["", "TV + Movies"], ["tv", "TV only"], ["movie", "Movies only"]]} />}
+      {genreFilter && genres.length > 1 && <Select name="Genre" value={genres.includes(genre) ? genre : ""} onChange={setGenre} options={[["", "All genres"], ...genres]} />}
+      {kinds.size > 1 && <Select name="TV or movies" value={kind} onChange={setKind} options={[["", "TV + Movies"], ["tv", "TV only"], ["movie", "Movies only"]]} />}
       <ToggleChip on={hideLib} onClick={() => setHideLib(!hideLib)} icon={EyeOff}>Hide owned</ToggleChip>
       <ToggleChip on={onlyFav} onClick={() => setOnlyFav(!onlyFav)} icon={Heart}>Favorites</ToggleChip>
     </>

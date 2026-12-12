@@ -87,11 +87,11 @@ export default function Anime() {
               {desc.length > 420 && <button onClick={() => setMore(!more)} className="mt-1 py-1 text-xs font-medium text-accent">{more ? "Less" : "More"}</button>}
             </div>
           )}
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 text-xs text-zinc-500">
             {a.studios.length > 0 && <span>Studio: {a.studios.join(", ")}</span>}
-            {a.trailer && <a href={a.trailer} target="_blank" rel="noreferrer noopener" className="text-zinc-400 hover:text-zinc-200">Trailer ↗</a>}
-            {a.url && <a href={a.url} target="_blank" rel="noreferrer noopener" className="text-zinc-400 hover:text-zinc-200">AniList ↗</a>}
-            {a.mal_id && <a href={`https://myanimelist.net/anime/${a.mal_id}`} target="_blank" rel="noreferrer noopener" className="text-zinc-400 hover:text-zinc-200">MyAnimeList ↗</a>}
+            {a.trailer && <a href={a.trailer} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-8 items-center text-zinc-400 hover:text-zinc-200">Trailer ↗</a>}
+            {a.url && <a href={a.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-8 items-center text-zinc-400 hover:text-zinc-200">AniList ↗</a>}
+            {a.mal_id && <a href={`https://myanimelist.net/anime/${a.mal_id}`} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-8 items-center text-zinc-400 hover:text-zinc-200">MyAnimeList ↗</a>}
           </div>
         </div>
       </div>

@@ -49,11 +49,11 @@ export function ToggleChip({ on, onClick, children, icon: Icon }) {
   );
 }
 
-export function Select({ value, onChange, options, className, label }) {
+export function Select({ value, onChange, options, className, label, name }) {
   return (
-    <label className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-1.5 text-sm ring-1 ring-white/10", className)}>
-      {label && <span className="text-zinc-500 text-xs">{label}</span>}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="bg-transparent text-zinc-200 outline-none [&>option]:bg-zinc-900">
+    <label className={cx("inline-flex min-h-9 shrink-0 items-stretch gap-1.5 rounded-xl bg-zinc-900 pl-3 text-sm ring-1 ring-white/10 focus-within:ring-accent/60", className)}>
+      {label && <span className="self-center text-zinc-500 text-xs">{label}</span>}
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={name || label || undefined} className="cursor-pointer bg-transparent pr-3 text-zinc-200 outline-none [&>option]:bg-zinc-900">
         {options.map((o) => Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>)}
       </select>
     </label>
