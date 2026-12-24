@@ -1,5 +1,5 @@
 # Pinned so a fresh install behaves like the tested one. Bump deliberately (CI runs the tests on every change).
-fastapi==0.168.3
+fastapi==0.168.4
 uvicorn[standard]==0.58.0
 httpx==0.29.0
 guessit==4.5.5
