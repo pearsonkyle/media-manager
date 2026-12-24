@@ -32,7 +32,7 @@ export default function CheckFile() {
 
   return (
     <>
-      <PageHeader title="Check a file" sub="Is it really a video or subtitle, or something else in disguise?" />
+      <PageHeader title="Check a file" sub="Is it really a video or subtitle? Does it show signs of malware?" />
       <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); add([...e.dataTransfer.files]); }}
         className={cx("mb-4 flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition focus-within:border-accent",
@@ -63,6 +63,7 @@ function Row({ r }) {
             {r.error ? `Couldn't be checked: ${r.error}` : !r.result ? `Checking… ${Math.round(r.progress * 100)}%`
               : ok ? "Nothing wrong found" : `Don't open it: ${r.result.reason}`}
           </div>
+          {r.result?.signs?.length > 0 && <ul className="mt-1 list-disc pl-5 text-sm text-zinc-400">{r.result.signs.map((s) => <li key={s.id}>{s.why}</li>)}</ul>}
           {!done && <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-accent transition-all" style={{ width: `${r.progress * 100}%` }} /></div>}
         </div>
       </div>

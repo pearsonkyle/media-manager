@@ -2,6 +2,7 @@
 import pytest
 
 from app.filing import SUB_EXT
+from app.checker import formats
 from app.sniff import problem
 
 PS1 = b"$c = New-Object System.Net.WebClient\nStart-Process calc\n"
@@ -100,7 +101,7 @@ def test_site_gives_the_same_answers(tmp_path):
             p = tmp_path / str(len(cases)) / name
             p.parent.mkdir()
             p.write_bytes(data)
-            cases.append([str(p), p.suffix, problem(p, p.suffix in SUB_EXT)])
+            cases.append([str(p), p.suffix, formats.problem(p, p.suffix in SUB_EXT)])
     js = (Path(__file__).parent.parent / "frontend/src/check/magika_safety.mjs").as_uri()
     code = f"""import {{ openAsBlob, readFileSync }} from "node:fs"; import {{ problem }} from "{js}";
       const out = []; for (const [p, ext] of JSON.parse(readFileSync(0))) out.push(await problem(await openAsBlob(p), ext)); console.log(JSON.stringify(out));"""
