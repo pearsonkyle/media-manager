@@ -10,17 +10,17 @@
     "build:demo": "VITE_DEMO=1 vite build --outDir dist-demo"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.108.7",
-    "lucide-react": "^1.89.0",
+    "@tanstack/react-query": "^5.108.9",
+    "lucide-react": "^1.94.0",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   }
 }
