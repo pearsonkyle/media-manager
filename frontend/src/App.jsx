@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Compass, Search, Library, ListX, Heart, Magnet, Download, Inbox, FolderCog, Settings, MoreHorizontal, X, ArrowUpCircle } from "lucide-react";
+import { Compass, Search, Library, ListX, Heart, Magnet, Download, Inbox, FolderCog, Settings, MoreHorizontal, X, ArrowUpCircle, FileSearch } from "lucide-react";
 import { SkeletonRows } from "./components/ui";
 import { api, cx } from "./lib";
 import { DEMO, REPO_URL } from "./demo";
@@ -22,6 +22,7 @@ const Organizer = lazy(() => import("./pages/Organizer"));
 const Torrents = lazy(() => import("./pages/Torrents"));
 const Downloads = lazy(() => import("./pages/Downloads"));
 const Upgrades = lazy(() => import("./pages/Upgrades"));
+const CheckFile = lazy(() => import("./pages/CheckFile"));
 const Anime = lazy(() => import("./pages/Anime"));
 
 // [path, label, icon, on the phone's bottom bar]
@@ -29,12 +30,12 @@ const NAV = DEMO ? [
   ["/", "Discover", Compass, true], ["/search", "Search", Search, true], ["/torrents", "Torrents", Magnet, true],
   ["/favorites", "Favorites", Heart, true], ["/library", "Library", Library], ["/missing", "Missing", ListX],
   ["/upgrades", "Upgrades", ArrowUpCircle], ["/downloads", "Downloads", Download], ["/review", "Review", Inbox],
-  ["/organizer", "Organizer", FolderCog], ["/settings", "Settings", Settings],
+  ["/organizer", "Organizer", FolderCog], ["/check", "Check a file", FileSearch], ["/settings", "Settings", Settings],
 ] : [
   ["/", "Discover", Compass, true], ["/search", "Search", Search, true], ["/library", "Library", Library, true],
   ["/missing", "Missing", ListX, true], ["/upgrades", "Upgrades", ArrowUpCircle], ["/favorites", "Favorites", Heart],
   ["/torrents", "Torrents", Magnet], ["/downloads", "Downloads", Download], ["/review", "Review", Inbox],
-  ["/organizer", "Organizer", FolderCog], ["/settings", "Settings", Settings],
+  ["/organizer", "Organizer", FolderCog], ["/check", "Check a file", FileSearch], ["/settings", "Settings", Settings],
 ];
 const local = (page, el) => (DEMO ? <LocalOnly page={page} /> : el);
 
@@ -180,6 +181,7 @@ export default function App() {
             <Route path="/downloads" element={local("downloads", <Downloads />)} />
             <Route path="/review" element={local("review", <Review />)} />
             <Route path="/organizer" element={local("organizer", <Organizer />)} />
+            <Route path="/check" element={<CheckFile />} />
             <Route path="*" element={<Discover />} />
           </Routes>
           </Suspense>

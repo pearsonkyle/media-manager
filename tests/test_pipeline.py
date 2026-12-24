@@ -292,7 +292,7 @@ def test_archive_extracted_and_verified(env, tmp_path):
     src = tmp_path / "pack"
     import os
     (src).mkdir(parents=True)
-    (src / "Big.Buck.Bunny.2008.mkv").write_bytes(b"\x1aE\xdf\xa3" + os.urandom(8000))
+    (src / "Big.Buck.Bunny.2008.mkv").write_bytes(b"\x1aE\xdf\xa3\x80\x18S\x80g\x5f\x40" + os.urandom(8000))
     d = env["movies"] / "Big.Buck.Bunny.2008.ZIPPED"
     d.mkdir()
     subprocess.run(["7z", "a", "-v2k", str(d / "bbb.7z"), str(src / "Big.Buck.Bunny.2008.mkv")], check=True,

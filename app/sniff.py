@@ -34,19 +34,6 @@ ASF_BAD = [(bytes.fromhex("301afb1e620bd011a39b00a0c90348f6"), "has commands tha
            (bytes.fromhex("fbb3112223bdd211b4b700a0c955fc6e"), "is locked with DRM"),
            (bytes.fromhex("14e68a292226174cb935dae07ee9289c"), "is locked with DRM"),
            (bytes.fromhex("338505438169e6499b74ad12cb86d58c"), "is locked with DRM")]
-# Matroska can carry attached files. Fonts and cover art are normal, these are not
-PROGRAM = re.compile(rb"[\x20-\x7e\x80-\xff]+\.(exe|scr|com|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|lnk|msi|dll|jar|sh|py|url|iso|zip"
-                     rb"|rar|7z)\s*", re.I)
-
-
-def _mkv_attached_program(b):
-    """Name of an attached program or archive. A FileName element is 46 6E, a length (1 or 2 bytes), the name."""
-    for m in re.finditer(rb"\x46\x6e([\x81-\xff]|[\x40-\x7f][\x00-\xff])", b):
-        n = int.from_bytes(m[1], "big") & (0x7f if len(m[1]) == 1 else 0x3fff)
-        name = b[m.end():m.end() + n].rstrip(b"\0")
-        if n <= 1024 and PROGRAM.fullmatch(name):
-            return name.decode("utf-8", "replace")
-    return None
 
 
 def _mp4_starts_ok(f, b, size):
@@ -72,7 +59,7 @@ def _hidden(f, b, size):
     if b[:4] == b"\x1aE\xdf\xa3":
         for at in {0, max(0, size - 2**20)}:            # attachments sit before or after the film itself
             f.seek(at)
-            name = _mkv_attached_program(f.read(2**20))
+            name = embedded.attached_program(f.read(2**20))
             if name:
                 return f"has a program or archive attached ({name})"
     return None
@@ -101,6 +88,22 @@ def _text(b: bytes):
     if b.count(0) > len(b) // 20:                   # real subtitles can have a stray NUL after each line
         return None
     return b.replace(b"\0", b"").decode("utf-8-sig", "replace")
+
+
+TIMING = re.compile(r"\d+:\d\d[.,:]\d+\s*-->")
+
+
+def _other_text(t, lines, chars):
+    """More text under one cue than any real subtitle has: a script pasted below a genuine first line."""
+    n = k = 0
+    for line in re.split(r"[\r\n]+", t):
+        if TIMING.search(line):
+            n = k = 0
+        elif line.strip():
+            n, k = n + 1, k + len(line)
+            if n > lines or k > chars:
+                return True
+    return False
 
 
 @functools.lru_cache(4096)
@@ -142,6 +145,9 @@ def problem(p: Path, subtitle: bool):
     if ext == ".sub" and b[:4] == b"\0\0\x01\xba":
         return None
     t = _text(b)
-    if t and ACTIVE.search(_text(text) or t):
+    full = _text(text) or t
+    if full and ACTIVE.search(full):
         return "contains web page code"
+    if full and ext in (".srt", ".vtt") and _other_text(full, *((12, 1000) if ext == ".srt" else (40, 4000))):
+        return "has a block of text that isn't subtitles"
     return None if t and ext in SUBTITLE and SUBTITLE[ext].search(t) else "doesn't contain subtitles"

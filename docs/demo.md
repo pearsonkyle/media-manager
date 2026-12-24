@@ -8,6 +8,7 @@ A static build of the UI that runs entirely in the browser, published to GitHub 
 | Discover (trending, streaming services, TV lists) | Snapshot in `frontend/demo-data/`, refreshed weekly when the repo has a `TMDB_API_KEY` secret |
 | Anime tab, airing schedule, anime pages | Live from AniList |
 | Show search and show pages | Live from TVmaze |
+| Check a file | The real checker, in the visitor's browser. Nothing is uploaded |
 | Favorites | Saved in the visitor's browser |
 | TV torrents | Live from EZTV (the one torrent source that allows browser requests), as magnet links |
 | Other torrent searches | Links that open the search on Knaben, The Pirate Bay, Nyaa or AnimeTosho; saved results for Blender's open movies |
