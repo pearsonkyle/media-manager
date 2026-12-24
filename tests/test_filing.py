@@ -5,12 +5,13 @@ from pathlib import Path
 import pytest
 
 from app import filing as F
+from conftest import media_bytes
 
 
 def mk(root: Path, rel: str, size=1000, data=None):
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(data if data is not None else b"\0" * size)
+    p.write_bytes(data if data is not None else media_bytes(rel, size))
     return p
 
 
@@ -315,10 +316,41 @@ def test_wanted_files_skips_junk_keeps_video_and_subs():
     assert keep == [0, 3, 7] and skip == [1, 2, 4, 5, 6]
 
 
-def test_wanted_files_keeps_everything_without_a_video():
+def test_wanted_files_wants_nothing_without_a_video():
     from app.filing import wanted_files
-    files = [(0, "Show.S01/show.s01.rar", 50 * 2**20), (1, "Show.S01/show.s01.r00", 50 * 2**20), (2, "Show.S01/show.nfo", 100)]
-    assert wanted_files(files) == ([0, 1, 2], [])
+    rar = [(0, "Show.S01/show.s01.rar", 50 * 2**20), (1, "Show.S01/show.s01.r00", 50 * 2**20), (2, "Show.S01/show.nfo", 100)]
+    assert wanted_files(rar) == ([], [0, 1, 2])
+    assert wanted_files([(0, "Movie.2020.mp4.exe", 900 * 2**20), (1, "Subs/en.srt", 100)]) == ([], [0, 1])
+
+
+@pytest.mark.parametrize("name", ["a.mp4.exe", "a.EXE", "a.exe.!qB", "a.mkv.lnk", "a.scr", "a.iso", "a.zip", "a.js", "a", "a.mkv "])
+def test_only_media_extensions_are_wanted(name):
+    from app.filing import wanted_files
+    assert wanted_files([(0, "d/film.mkv", 2**30), (1, "d/" + name, 2**20)]) == ([0], [1])
+
+
+def test_program_renamed_to_video_is_not_filed(tmp_path):
+    p = tmp_path / "Film.2020.mkv"
+    p.write_bytes(b"MZ\x90\x00" + b"\0" * 100)
+    c = F.classify(tmp_path)
+    assert c["videos"] == [] and c["fake"] == [(p, "is really a Windows program")]
+    plan = F.plan_movie(tmp_path, "Film", 2020, tmp_path / "Movies")
+    assert not any(r["src"] == str(p) for r in plan.rows), "can't be filed, even after review"
+    assert any("Windows program" in b for b in plan.blockers)
+
+
+def test_archive_with_a_program_is_not_extracted(tmp_path):
+    import shutil, subprocess
+    if not shutil.which("7z"):
+        pytest.skip("7z not installed")
+    src = tmp_path / "src"; src.mkdir()
+    (src / "film.mkv").write_bytes(b"\0" * 100)
+    (src / "codec.exe").write_bytes(b"MZ")
+    d = tmp_path / "dl"; d.mkdir()
+    subprocess.run(["7z", "a", str(d / "film.7z"), str(src / "film.mkv"), str(src / "codec.exe")], check=True, capture_output=True)
+    ok, msg, _ = F.extract_archives(F.classify(d), d)
+    assert not ok and "codec.exe" in msg
+    assert [p.name for p in d.iterdir()] == ["film.7z"]
 
 
 def test_collapse_reuploads_keeps_best_seeded_copy():

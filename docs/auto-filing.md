@@ -2,8 +2,12 @@
 
 What happens after a download finishes.
 
-1. **Junk is skipped up front.** Once a torrent's file list arrives, everything but video and subtitles (samples,
-   .nfo, images, ad clips) is set to "don't download". `[pipeline] skip_junk_files = false` turns this off.
+1. **Only media is downloaded.** A torrent added here pauses once its file list arrives. Everything but video and
+   subtitles (programs, archives, .nfo, images, samples, ad clips) is set to "don't download", then it starts. With no
+   video in it, it stays paused. This needs the dashboard running. Torrents you add in qBittorrent itself get the same
+   filter within seconds if they save into the media folders; others are left alone. The names
+   can lie, so before filing, each file's bytes must match a known video or subtitle format (`app/sniff.py`). One that
+   doesn't is never filed; the download goes to Review and says what the file really is.
 2. **Wait until it's settled.** qBittorrent has let go of the files and they've been unchanged for 10 s.
 3. **Identify.** Your request wins. Otherwise the file name, confirmed by TMDB (movies) or TVmaze (shows). An LLM
    may propose a title, but it must be confirmed the same way.

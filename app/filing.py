@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import config  # noqa: F401  (puts the organizer on sys.path)
 import organize as O
+from . import sniff
 from .naming import PLEX_EXTRAS_LC, in_extras_dir, parse_ep, split_title_year
 
 ARCHIVE = re.compile(r"\.(rar|r\d\d|zip|7z|\d{3})$", re.I)
@@ -111,33 +112,37 @@ VIDEO_EXT = {".mkv", ".mp4", ".avi", ".m4v", ".mpg", ".mpeg", ".mov", ".wmv", ".
 SUB_EXT = {".srt", ".ass", ".ssa", ".sub", ".idx", ".vtt", ".sup", ".smi"}
 
 
+def media_ext(name):
+    """The extension if this is a video or subtitle file name, else None. Only the last extension counts
+    ("Movie.mp4.exe" is an .exe)."""
+    base = name.replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".!qb")
+    ext = "." + base.rsplit(".", 1)[-1] if "." in base else ""
+    return ext if ext in VIDEO_EXT or ext in SUB_EXT else None
+
+
 def wanted_files(files):
     """Which files of a torrent to download: [(index, name, size)] -> (keep, skip) index lists.
-    Keeps videos (not samples or ad clips) and subtitles. If the torrent has no usable video (a RAR release,
-    a disc image, music...), everything is kept: we can't tell what's needed."""
+    An allowlist: videos (not samples or ad clips) and subtitles. Everything else is skipped: programs, scripts,
+    archives, disc images, text, images. keep is empty when the torrent has no usable video."""
     keep, skip = [], []
     videos = []
     for i, name, size in files:
-        base = name.replace("\\", "/").rsplit("/", 1)[-1]
-        ext = ("." + base.rsplit(".", 1)[-1].lower()) if "." in base else ""
+        ext = media_ext(name)
         if ext in VIDEO_EXT:
-            stem = base.rsplit(".", 1)[0]
-            parts = name.replace("\\", "/").split("/")[:-1]
-            is_sample = (SAMPLE.search(stem) or any(SAMPLE.search(d) for d in parts)) and size < 600 * 2**20
-            is_ad = AD_CLIP.search(base) and size < 50 * 2**20
+            *parts, base = name.replace("\\", "/").split("/")
+            is_sample = (SAMPLE.search(base.rsplit(".", 1)[0]) or any(SAMPLE.search(d) for d in parts)) and size < 600 * MiB
+            is_ad = AD_CLIP.search(base) and size < 50 * MiB
             (skip if is_sample or is_ad else videos).append(i)
-        elif ext in SUB_EXT:
-            keep.append(i)
         else:
-            skip.append(i)
+            (keep if ext else skip).append(i)
     if not videos:
-        return [i for i, _n, _s in files], []
+        return [], sorted(i for i, _n, _s in files)
     return sorted(keep + videos), sorted(skip)
 
 
 def classify(root: Path):
     base = root.parent if root.is_file() else root
-    out = dict(videos=[], subs=[], junk=[], archives=[], other=[], extras=[], incomplete=[], base=base)
+    out = dict(videos=[], subs=[], junk=[], archives=[], other=[], extras=[], incomplete=[], fake=[], base=base)
     for p in files_of(root):
         if p.is_symlink():
             out["other"].append(p)
@@ -152,16 +157,23 @@ def classify(root: Path):
         elif ARCHIVE.search(name):
             out["archives"].append(p)
         elif ext in O.VIDEO:
+            why = sniff.problem(p, subtitle=False)
             if (SAMPLE.search(p.stem) or any(d.lower() in ("sample", "samples") for d in dirs)) and size < 600 * MiB:
                 out["junk"].append((p, "sample clip"))
             elif AD_CLIP.search(p.stem) and size < 50 * MiB:
                 out["junk"].append((p, "release-group ad clip"))
+            elif why:
+                out["fake"].append((p, why))
             elif in_extras_dir(dirs):
                 out["extras"].append(p)
             else:
                 out["videos"].append(p)
         elif ext in O.SUBS:
-            out["subs"].append(p)
+            why = sniff.problem(p, subtitle=True)
+            if why:
+                out["fake"].append((p, why))
+            else:
+                out["subs"].append(p)
         else:
             out["other"].append(p)
     return out
@@ -275,6 +287,8 @@ def _common(plan: Plan, c: dict, root: Path, dsts: dict, claims: Claims, ep_of=N
         plan.block("download still has incomplete parts: " + ", ".join(p.name for p in c["incomplete"][:3]))
     if c["archives"]:
         plan.block("archives (" + ", ".join(p.name for p in c["archives"][:3]) + ") are not extracted automatically yet")
+    for p, why in c["fake"]:
+        plan.block(f"{p.relative_to(base)} {why}: not filed, don't open it")
     if c["other"]:
         plan.block("files that aren't video, subtitles or junk were left in place: "
                    + ", ".join(str(p.relative_to(base)) for p in c["other"][:5]))
@@ -627,6 +641,8 @@ def extract_archives(c, root: Path):
         for n in names:
             if os.path.isabs(n) or ".." in Path(n).parts:
                 return False, f"{a.name} contains an unsafe path: {n}", []
+            if not media_ext(n):
+                return False, f"{a.name} was not extracted: it contains {n}, which isn't video or subtitles", []
         if os.path.basename(tool) == "unrar":
             t = subprocess.run([tool, "t", "-idq", str(a)], capture_output=True, timeout=3600)
             x = None if t.returncode else subprocess.run([tool, "x", "-o-", "-idq", str(a), str(dest) + "/"],

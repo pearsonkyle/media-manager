@@ -4,7 +4,7 @@ qBittorrent removes a torrent the moment it completes (ratio/seed-time limits ar
 so the watcher records every torrent it sees in the `items` table and decides, when one disappears,
 whether it finished (files at save_path/name) or was removed.
 """
-import asyncio, os, time
+import asyncio, logging, os, time
 from pathlib import Path
 
 import httpx
@@ -12,6 +12,7 @@ import httpx
 from . import filing, store
 from .config import CFG
 
+log = logging.getLogger("uvicorn.error")
 API = CFG["qbittorrent"]["api"].rstrip("/")
 UP_STATES = {"uploading", "stalledUP", "pausedUP", "queuedUP", "forcedUP", "checkingUP"}
 # The only preferences this app will ever write. Seeding policy is deliberately absent (read-only).
@@ -65,8 +66,13 @@ async def torrents(**params):
     return await get("/torrents/info", **params)
 
 
-async def add(magnet, category, tags="dash"):
-    t = await post("/torrents/add", urls=magnet, category=category, autoTMM="true", tags=tags)
+async def add(magnet, category, h, tags="dash"):
+    """Add a magnet that stops as soon as its file list is known; trim_files then picks the files and starts it."""
+    _trimmed.discard(h)
+    blocked.pop(h, None)
+    store.kv_set(f"hold:{h}", True)
+    t = await post("/torrents/add", urls=magnet, category=category, autoTMM="true", tags=tags,
+                   stopCondition="MetadataReceived")
     if t.strip() != "Ok.":
         raise QbitError(f"qBittorrent did not accept the torrent: {t.strip() or 'empty reply'}")
 
@@ -167,32 +173,60 @@ def _gone(h, t):
 
 
 _trimmed = set()    # hashes whose file priorities were already set this run
+blocked = {}        # hash -> why it may not download (nothing in it is a video); kept paused
+PAUSED = {"pausedDL", "stoppedDL"}
+
+
+def _note(h, note):
+    store.db().execute("update items set note=? where hash=?", (note, h))
+    store.db().commit()
+
+
+def _in_media(t):
+    """Does it save into one of the media folders? Other torrents in qBittorrent are none of our business."""
+    sp = Path(os.path.normpath(t.get("save_path") or "/"))
+    return any(filing.under(sp, Path(CFG["paths"][k])) for k in ("incoming", "movies", "tv"))
 
 
 async def trim_files(t):
-    """Once a torrent's file list is known, set junk files (nfo, txt, images, samples...) to 'do not download'.
-    Only for torrents saving into the media drive's Incoming folder. Recorded in the item note."""
+    """Once a torrent's file list is known, set everything but video and subtitles to 'do not download'.
+    Torrents added here wait, paused by qBittorrent itself, until that is done (see add), so nothing else is
+    downloaded (bar the edge of a piece shared with a wanted file, in a .parts file that is deleted at the end). One without any video is kept paused. Recorded in the item note."""
     h = t["hash"]
-    if h in _trimmed or not CFG["pipeline"].get("skip_junk_files", True):
+    if h in blocked:
+        if t.get("state") not in PAUSED:            # resumed in qBittorrent itself
+            await control("pause", [h])
         return
-    if not os.path.normpath(t.get("save_path") or "").startswith(os.path.normpath(CFG["paths"]["incoming"])):
-        _trimmed.add(h)
+    held = store.kv_get(f"hold:{h}")
+    if h in _trimmed or not (held or _in_media(t)):
         return
     files = await get("/torrents/files", hash=h)
     if not files:                       # magnet without metadata yet
         return
-    _trimmed.add(h)
-    keep, skip = filing.wanted_files([(f.get("index", n), f["name"], f.get("size", 0)) for n, f in enumerate(files)])
-    skip = [i for i in skip if files[i].get("priority", 1) != 0]
-    if not skip:
+    files = {f.get("index", n): f for n, f in enumerate(files)}
+    keep, skip = filing.wanted_files([(i, f["name"], f.get("size", 0)) for i, f in files.items()])
+    if not keep:
+        # not by priority: with every file off, qBittorrent would call the torrent complete
+        await control("pause", [h])
+        names = [f["name"].rsplit("/", 1)[-1] for f in files.values()]
+        blocked[h] = "Blocked: no video files in this torrent (" + ", ".join(names[:4]) + (" …)" if len(names) > 4 else ")")
+        store.kv_set(f"hold:{h}", False)
+        _note(h, blocked[h])
         return
-    await post("/torrents/filePrio", hash=h, id="|".join(map(str, skip)), priority=0)
-    names = [files[i]["name"].rsplit("/", 1)[-1] for i in skip]
-    saved = sum(files[i].get("size", 0) for i in skip)
-    store.db().execute("update items set note=? where hash=? and (note is null or note='')",
-                       (f"skipped {len(skip)} junk file(s), {saved / 2**20:.1f} MiB: {', '.join(names[:6])}"
-                        + (" …" if len(names) > 6 else ""), h))
-    store.db().commit()
+    skip = [i for i in skip if files[i].get("priority", 1) != 0]
+    if skip:
+        await post("/torrents/filePrio", hash=h, id="|".join(map(str, skip)), priority=0)
+        names = [files[i]["name"].rsplit("/", 1)[-1] for i in skip]
+        saved = sum(files[i].get("size", 0) for i in skip)
+        _note(h, f"skipped {len(skip)} file(s) that aren't video or subtitles, {saved / 2**20:.1f} MiB: "
+                 + ", ".join(names[:6]) + (" …" if len(names) > 6 else ""))
+    if held:
+        if t.get("state") in PAUSED:
+            await control("resume", [h])
+        elif not t.get("progress"):
+            return                      # qBittorrent is about to pause it; start it on a later poll
+        store.kv_set(f"hold:{h}", False)
+    _trimmed.add(h)
 
 
 def remove_parts_file(t):
@@ -214,8 +248,8 @@ async def poll_once():
         if t.get("progress", 0) < 1:
             try:
                 await trim_files(t)
-            except Exception:
-                pass
+            except Exception as e:          # tried again on the next poll
+                log.warning("file filter failed for %s: %r", t.get("name"), e)
         done = t.get("progress", 0) >= 1 or t.get("state") in UP_STATES
         _upsert(t, "downloading")
         if done:
@@ -223,6 +257,8 @@ async def poll_once():
     for h in list(_last):
         if h not in now:
             _gone(h, _last[h])
+            _trimmed.discard(h)             # it may be added again
+            blocked.pop(h, None)
             remove_parts_file(_last[h])
     _last.clear()
     _last.update(now)

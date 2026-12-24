@@ -21,16 +21,20 @@ function Results({ q, prefKey, extra, loadMore, render, genreFilter = true }) {
 
 function Trending() {
   const [media, setMedia] = usePref("trend:media", "all");
-  const [win, setWin] = usePref("trend:win", "week");
+  const [savedWin, setWin] = usePref("trend:win", "week");
+  const win = savedWin === "month" ? "month" : "week";   // older versions saved "day"
   const q = useInfiniteQuery({
     queryKey: ["trending", media, win],
     queryFn: ({ pageParam }) => api(`/api/discover/trending?media=${media}&window=${win}&page=${pageParam}`),
-    initialPageParam: 1, getNextPageParam: (_l, all) => (all.length < 10 ? all.length + 1 : undefined),
+    initialPageParam: 1, getNextPageParam: (l, all) => (l.results.length && all.length < 10 ? all.length + 1 : undefined),
   });
-  return <Results q={q} prefKey="trending"
+  return <><Results q={q} prefKey="trending"
     extra={<><Segmented size="sm" value={media} onChange={setMedia} options={[["all", "All"], ["tv", "TV"], ["movie", "Movies"]]} />
-      <Segmented size="sm" value={win} onChange={setWin} options={[["day", "Today"], ["week", "This week"]]} /></>}
-    loadMore={q.hasNextPage && !q.isLoading && <div className="mt-6 text-center"><Button onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>{q.isFetchingNextPage ? <Spinner /> : "Load more"}</Button></div>} />;
+      <Segmented size="sm" value={win} onChange={setWin} options={[["week", "This week"], ["month", "This month"]]} /></>}
+    loadMore={q.hasNextPage && !q.isLoading && <div className="mt-6 text-center"><Button onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>{q.isFetchingNextPage ? <Spinner /> : "Load more"}</Button></div>} />
+    {win === "month" && q.data && <p className="mt-6 text-xs text-zinc-600">{q.data.pages[0].source === "simkl"
+      ? <>Trending on <a href="https://simkl.com" target="_blank" rel="noreferrer" className="underline">Simkl</a> over the last 30 days.</>
+      : "Popular on TMDB, released or aired in the last 30 days."}</p>}</>;
 }
 
 function Streaming() {

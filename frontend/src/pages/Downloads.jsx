@@ -78,7 +78,7 @@ function TorrentCard({ t }) {
         <div className={cx("h-full rounded-full transition-all", paused ? "bg-zinc-500" : pct >= 100 ? "bg-emerald-500" : "bg-accent")} style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
-        <Chip tone={tone}>{st}</Chip>
+        <Chip tone={t.blocked ? "bad" : tone}>{t.blocked ? "Blocked" : st}</Chip>
         <span className="font-medium text-zinc-200">{pct}%</span>
         <span>{human(t.downloaded)} / {human(t.size || t.total_size)}</span>
         <span><ArrowDown size={11} className="inline" /> {rate(t.dlspeed)}</span>
@@ -88,6 +88,7 @@ function TorrentCard({ t }) {
         <Chip>{t.category || "no category"}</Chip>
         {(t.tags || "").split(",").filter(Boolean).map((g) => <Chip key={g} tone="blue">{g.trim()}</Chip>)}
       </div>
+      {t.blocked && <div className="mt-2 break-words text-xs text-red-300">{t.blocked}</div>}
       {ctl.isError && <div className="mt-2"><ErrorBox error={ctl.error} /></div>}
     </div>
   );
@@ -316,7 +317,7 @@ function PipelinePanel() {
   const q = useQuery({ queryKey: ["pipeline"], queryFn: () => api("/api/pipeline"), refetchInterval: 10_000 });
   const inst = useMutation({ mutationFn: () => api("/api/pipeline/hook", { method: "POST", body: { confirm: true } }), onSuccess: () => qc.invalidateQueries({ queryKey: ["pipeline"] }) });
   if (!q.data) return null;
-  const { hook, worker, auto_apply, stable_seconds, skip_junk } = q.data;
+  const { hook, worker, auto_apply, stable_seconds } = q.data;
   return (
     <div>
       <h3 className="mb-1 text-sm font-semibold">Auto-filing</h3>
@@ -324,13 +325,13 @@ function PipelinePanel() {
         {hook.error ? <Chip tone="bad">{hook.error}</Chip> : hook.ours ? <Chip tone="ok"><Check size={11} />qBittorrent completion hook installed</Chip>
           : <Chip tone="warn">Completion hook not installed{hook.enabled && hook.program ? ` (another program is set: ${hook.program})` : ""}</Chip>}
         {!hook.ours && !hook.error && <Button className="px-3 py-1 text-xs" onClick={() => inst.mutate()} disabled={inst.isPending}>Install hook</Button>}
-        <Chip tone={skip_junk ? "ok" : "default"}>{skip_junk ? <><Check size={11} />Only video + subtitles are downloaded</> : "Downloads every file in a torrent"}</Chip>
+        <Chip tone="ok"><Check size={11} />Only video + subtitles are downloaded</Chip>
         <Chip tone={worker.error ? "bad" : "ok"}>{worker.error || (worker.current ? `filing ${worker.current}` : "worker idle")}</Chip>
       </div>
       <div className="mt-1 text-xs text-zinc-500">
         Auto-apply {auto_apply ? "on" : "off"} · waits until files are unchanged for {stable_seconds}s and qBittorrent has let go.
         The dashboard also watches qBittorrent itself, so the hook is a backup for when the dashboard isn't running.
-        {skip_junk && " Samples, .nfo/.txt, images and ad clips are set to \u201cdon't download\u201d as soon as a torrent's file list arrives (RAR releases are left alone). Anything left over is deleted when the download is filed. Turn off with skip_junk_files = false in config.toml."}
+        Programs, scripts, archives, images, text files, samples and ad clips are switched off before a download starts. A torrent with no video in it stays paused.
       </div>
       {inst.isError && <div className="mt-2"><ErrorBox error={inst.error} /></div>}
     </div>

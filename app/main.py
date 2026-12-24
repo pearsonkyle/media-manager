@@ -7,6 +7,7 @@
 import argparse, asyncio, hashlib, ipaddress, io, json, os, secrets, socket, subprocess, sys, time, urllib.request
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlparse
 
 import httpx
@@ -331,8 +332,12 @@ async def api_discover_tvmaze(tab: str = "airing", genre: str = "", english: boo
 
 
 @app.get("/api/discover/trending")
-async def api_trending(media: str = "all", window: str = "week", page: int = 1):
-    return dict(results=badges(await tmdb.trending(media, window, page)))
+async def api_trending(media: Literal["all", "tv", "movie"] = "all", window: Literal["week", "month"] = "week",
+                       page: int = 1):
+    if window == "month":
+        cards, source = await tmdb.month(media, page)
+        return dict(results=badges(cards), source=source)
+    return dict(results=badges(await tmdb.trending(media, window, page)), source="tmdb")
 
 
 @app.get("/api/discover/streaming")
@@ -700,7 +705,7 @@ async def api_torrent_add(body: dict):
               (h, it.get("kind"), cat, it.get("title"), it.get("year"), it.get("show"), it.get("season"),
                it.get("episode"), it.get("tvmaze_id"), it.get("tmdb_id"), body.get("name"), magnet, time.time()))
     c.commit()
-    await qbit.add(magnet, cat)
+    await qbit.add(magnet, cat, h)
     store.kv_set(f"replace:{h}", body.get("replace") is True)   # you acknowledged replacing the old copy
     c.execute("""insert into items (hash, name, category, source, state, updated_ts) values (?,?,?,?,?,?)
                  on conflict(hash) do update set state='downloading', category=excluded.category,
@@ -725,6 +730,7 @@ async def api_qb_torrents():
     for t in sorted(lst, key=lambda t: -t.get("added_on", 0)):
         d = {k: t.get(k) for k in keep}
         d["intent"] = _intent(t["hash"])
+        d["blocked"] = qbit.blocked.get(t["hash"])
         out.append(d)
     tr = await qbit.get("/transfer/info")
     return dict(torrents=out, transfer=tr)
@@ -749,6 +755,11 @@ async def api_qb_control(body: dict):
             raise HTTPException(400, "deleting files needs confirm='delete files'")
         extra["deleteFiles"] = "true" if files else "false"
         qbit.mark_deleted(hashes)
+    if action == "resume" and any(h in qbit.blocked for h in hashes):
+        raise HTTPException(409, next(qbit.blocked[h] for h in hashes if h in qbit.blocked))
+    if action == "pause":
+        for h in hashes:
+            store.kv_set(f"hold:{h}", False)      # you paused it: don't start it once its files are checked
     await qbit.control(action, hashes, **extra)
     return dict(ok=True)
 
@@ -826,7 +837,7 @@ async def api_pipeline():
         hook = dict(error=str(e))
     counts = {r[0]: r[1] for r in store.db().execute("select state, count(*) from items group by state")}
     return dict(worker=pipeline.state, hook=hook, counts=counts, auto_apply=pipeline.AUTO_APPLY,
-                stable_seconds=pipeline.STABLE_SECS, skip_junk=bool(CFG["pipeline"].get("skip_junk_files", True)))
+                stable_seconds=pipeline.STABLE_SECS)
 
 
 @app.post("/api/pipeline/hook")

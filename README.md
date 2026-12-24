@@ -66,11 +66,15 @@ each setting. The ones you'll likely change:
 | `[server]` | `port`, `auth_token` for other devices, `trust_lan` |
 | `[plex]` | `db_dir`, if Plex isn't installed from the .deb |
 | `[llm]` | OpenAI-compatible endpoints for Ask AI |
-| `[pipeline]` | Auto-filing on/off, skipping junk files |
+| `[pipeline]` | Auto-filing on/off |
 
 Data (SQLite, caches, undo journals) is kept in `~/.local/share/media-dashboard/`.
 
 ## Safety
+- Only video and subtitle files are downloaded. Torrents added here wait until their file list is known; programs,
+  scripts, archives (RAR/ZIP), images and text are switched off before the download starts. A torrent with no video
+  in it stays paused and says why. Before filing, each file's contents are checked too, so a program renamed to
+  `.mkv` or `.srt` is never filed.
 - Nothing is copied across drives: files are renamed in place. Every action is journaled and can be undone.
 - Downloads are filed automatically only when the title is confirmed by TMDB or TVmaze and nothing collides.
   Everything else goes to **Review**. Details: [docs/auto-filing.md](docs/auto-filing.md).

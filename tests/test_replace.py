@@ -64,6 +64,9 @@ def test_replace_does_nothing_if_something_else_blocks(tmp_path, monkeypatch):
     assert ok == [] and p.blockers == ["identity not confirmed"]
 
 
+MKV = b"\x1aE\xdf\xa3"
+
+
 def test_end_to_end_on_temporary_files(tmp_path, monkeypatch):
     """Real plan + apply: the old copy (same file name as the new one) goes, the neighbour stays."""
     tv, dl = tmp_path / "TV Shows", tmp_path / "TV Shows" / "Show.S01E02.1080p"
@@ -71,7 +74,7 @@ def test_end_to_end_on_temporary_files(tmp_path, monkeypatch):
     old = show / "Season 01" / "Show (2020) - S01E02 - Two.mkv"
     other = show / "Season 01" / "Show (2020) - S01E03 - Three.mkv"
     new = dl / "Show.S01E02.1080p.mkv"
-    for f, data in ((old, b"old"), (other, b"other"), (new, b"new-and-better")):
+    for f, data in ((old, MKV + b"old"), (other, MKV + b"other"), (new, MKV + b"new-and-better")):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(data)
     p = filing.plan_tv(dl, show, {(1, 2): "Two", (1, 3): "Three"},
@@ -83,6 +86,6 @@ def test_end_to_end_on_temporary_files(tmp_path, monkeypatch):
     ok, why = pipeline.replace_lower(p, "tv", {})
     assert ok == [str(old)] and why == "" and p.blockers == []
     filing.apply_rows(p.rows, dl, [tv], tmp_path / "journal.jsonl", replace_ok=ok)
-    assert old.read_bytes() == b"new-and-better"
-    assert other.read_bytes() == b"other"
+    assert old.read_bytes() == MKV + b"new-and-better"
+    assert other.read_bytes() == MKV + b"other"
     assert not new.exists() and not list(show.rglob("*.replaced-by-dashboard"))

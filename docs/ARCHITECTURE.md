@@ -17,6 +17,8 @@ app/tmdb.py       TMDB (read token in config.toml): trending, movies, per-stream
 app/library.py    "what I have" = Plex DB ∪ disk scan of TV Shows (Plex misses e.g. Looney Tunes);
                   show → TVmaze id via Plex tvdb/imdb tags, else name+year; completeness per season
 app/discover.py   trending: airing today (web + US schedules), popular/top-rated/new from the /shows index
+app/sniff.py      are these bytes really a video / subtitle? (checked before filing)
+app/simkl.py      trending this month (TMDB only has day and week): Simkl's daily list of TMDB ids
 app/nlsearch.py   LLM → TVmaze queries/filters → LLM ranks *only real ids* (thread + timeout)
 app/torrents.py   torlink `search` subprocess, quality parse (O.G, O.LOW_SOURCE), best-fit score, library check
 app/qbit.py       qBittorrent Web API client (localhost, no login) + completion watcher (items table)

@@ -1,7 +1,8 @@
 """TMDB: movies, trending, streaming-service discovery, watch providers, TMDB<->TVmaze linking.
 Credentials live in config.toml ([tmdb] read_token / api_key), never in code."""
-import asyncio, hashlib, json, time
+import asyncio, hashlib, itertools, json, time
 import httpx
+from . import simkl
 from .config import CFG, CACHE
 
 TOKEN = CFG["tmdb"].get("read_token") or ""
@@ -97,6 +98,45 @@ async def card(m, media=None):
 
 async def cards(results, media=None):
     return [await card(m, media) for m in results if (m.get("media_type") or media) in ("movie", "tv")]
+
+
+NOT_SERIES = "10763|10764|10766|10767"      # news, reality, soaps, talk shows: daily episodes swamp a popularity sort
+
+
+async def month_popular(media, page=1):
+    """Stand-in for the monthly list when Simkl is unreachable: the most popular films released, or series with an
+    episode aired, in the last 30 days."""
+    date_key = "air_date" if media == "tv" else "primary_release_date"
+    day = lambda ago: time.strftime("%Y-%m-%d", time.localtime(time.time() - ago * 86400))
+    params = {f"{date_key}.gte": day(30), f"{date_key}.lte": day(0), "sort_by": "popularity.desc",
+              "vote_count.gte": 10, "page": page}
+    if media == "tv":
+        params["without_genres"] = NOT_SERIES
+    d = await get(f"/discover/{media}", params, ttl=6 * 3600)
+    return await cards(d["results"], media)
+
+
+async def month(media="all", page=1):
+    """TMDB only trends by day and week. The monthly ranking is Simkl's; TMDB fills in the cards.
+    -> (cards, source)"""
+    kinds = ("movie", "tv") if media == "all" else (media,)
+
+    async def one(kind, tid):
+        try:
+            m = await get(f"/{kind}/{tid}", ttl=7 * 86400)
+        except TMDBError:
+            return None
+        return await card(m, kind) if m else None
+
+    try:
+        ids = await asyncio.gather(*[simkl.month(k) for k in kinds])
+        source = "simkl"
+        lists = [await asyncio.gather(*[one(k, i) for i in x[(page - 1) * 20:page * 20]]) for k, x in zip(kinds, ids)]
+    except simkl.SimklError:
+        source = "tmdb"
+        lists = await asyncio.gather(*[month_popular(k, page) for k in kinds])
+    # films and series are ranked separately, so alternate them
+    return [c for row in itertools.zip_longest(*lists) for c in row if c], source
 
 
 async def trending(media="all", window="week", page=1):

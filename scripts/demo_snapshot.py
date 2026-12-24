@@ -82,7 +82,7 @@ def record_lists():
     seen = []
     print("trending, providers, tvmaze lists")
     for media in ("all", "tv", "movie"):
-        for win in ("day", "week"):
+        for win in ("week", "month"):
             for page in (1, 2):
                 seen += cards(save("/api/discover/trending", media=media, window=win, page=page))
     provs = save("/api/providers") or []

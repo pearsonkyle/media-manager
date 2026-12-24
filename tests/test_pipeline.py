@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import media_bytes
 from app import filing, library, pipeline, qbit, store, tmdb, tvmaze
 
 H1, H2, H3, H4, H5, H6 = (c * 40 for c in "123456")
@@ -13,7 +14,7 @@ H1, H2, H3, H4, H5, H6 = (c * 40 for c in "123456")
 def mk(root: Path, rel: str, size=1000):
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(b"\0" * size)
+    p.write_bytes(media_bytes(rel, size))
     return p
 
 
@@ -291,7 +292,7 @@ def test_archive_extracted_and_verified(env, tmp_path):
     src = tmp_path / "pack"
     import os
     (src).mkdir(parents=True)
-    (src / "Big.Buck.Bunny.2008.mkv").write_bytes(os.urandom(8000))
+    (src / "Big.Buck.Bunny.2008.mkv").write_bytes(b"\x1aE\xdf\xa3" + os.urandom(8000))
     d = env["movies"] / "Big.Buck.Bunny.2008.ZIPPED"
     d.mkdir()
     subprocess.run(["7z", "a", "-v2k", str(d / "bbb.7z"), str(src / "Big.Buck.Bunny.2008.mkv")], check=True,
