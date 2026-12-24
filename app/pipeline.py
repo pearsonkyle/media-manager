@@ -13,7 +13,7 @@ Item states (items.state):
 import asyncio, hashlib, json, os, re, time
 from pathlib import Path
 
-from . import config, filing, library, qbit, store, tmdb, tvmaze
+from . import config, filing, library, qbit, store, tmdb, tvmaze, playtest
 from .config import CFG, DATA
 import organize as O
 
@@ -424,6 +424,16 @@ def apply_plan(h, root, plan, replace_ok=()):
     return done
 
 
+def play_all(plan):
+    """Last check before filing without you: every video has to play. True if one doesn't (it goes to Review)."""
+    for r in plan.rows:
+        if r["action"] == "move" and Path(r["src"]).suffix.lower() in filing.VIDEO_EXT:
+            why = playtest.problem(Path(r["src"]))
+            if why:
+                plan.block(f"{Path(r['src']).name} may not play: {why}")
+    return bool(plan.blockers)
+
+
 async def process(it):
     h = it["hash"]
     state["current"] = it["name"]
@@ -445,6 +455,9 @@ async def process(it):
         replace_ok, kept = [], ""
         if AUTO_APPLY and store.kv_get(f"replace:{h}") and plan.info.get("duplicates"):
             replace_ok, kept = await asyncio.to_thread(replace_lower, plan, ident["kind"], doc)
+            doc = dict(plan.to_json(), identity=ident, root=str(root))
+        if AUTO_APPLY and not plan.blockers and await asyncio.to_thread(play_all, plan):
+            replace_ok = []
             doc = dict(plan.to_json(), identity=ident, root=str(root))
         if plan.blockers or not AUTO_APPLY or not plan.rows:
             why = plan.blockers or (["auto-apply is off"] if not AUTO_APPLY else ["nothing to do"])

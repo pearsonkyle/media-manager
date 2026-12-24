@@ -76,6 +76,8 @@ Data (SQLite, caches, undo journals) is kept in `~/.local/share/media-dashboard/
   in it stays paused and says why. Before filing, each file's contents are checked too, so a program renamed to
   `.mkv` or `.srt` is never filed. **Check a file** runs the same checks on any file, in your browser. They're also
   published on their own, with a file-type model, as [magika-safety](https://huggingface.co/pearsonkyle/magika-safety).
+- Before a download is filed by itself, a few frames of each video are played in a sandbox (no network, no other files).
+  Damaged, cut-short or copy-protected videos go to Review. This needs bubblewrap: `sudo apt install bubblewrap`.
 - Nothing is copied across drives: files are renamed in place. Every action is journaled and can be undone.
 - Downloads are filed automatically only when the title is confirmed by TMDB or TVmaze and nothing collides.
   Everything else goes to **Review**. Details: [docs/auto-filing.md](docs/auto-filing.md).

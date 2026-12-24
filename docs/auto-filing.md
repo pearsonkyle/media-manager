@@ -20,8 +20,10 @@ What happens after a download finishes.
    - `Movies/Title (Year)/Title (Year).ext`
    - `TV Shows/Show (Year)/Season 01/Show (Year) - S01E02 - Title.ext` (specials in `Season 00`)
    - subtitles alongside (`.en.srt`), extras in Plex's folder names, RAR/7z sets extracted and verified first.
+   Just before that, a few frames from the start, middle and end of each video are played in a sandbox with no network
+   and no other files (`app/playtest.py`). It needs bubblewrap (`apt install bubblewrap`); without it, this is skipped.
 5. **Or send it to Review** when anything is uncertain: unconfirmed title, a name collision, a copy you already have,
-   or a download without a category. Review lets you fix the title, compare quality and choose what to keep.
+   a download without a category, or a video that doesn't play. Review lets you fix the title, compare quality and choose what to keep.
 
 Rules: only the download's own files are touched; nothing qBittorrent still lists is moved; every action goes to a
 journal, and **Undo** moves files back (deleted junk can't be restored).

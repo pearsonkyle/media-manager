@@ -26,6 +26,8 @@ say "Python venv"
 .venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r requirements.txt
 
+command -v bwrap >/dev/null || say "Optional: 'sudo apt install bubblewrap' lets the app test that downloads really play"
+
 # --- torlink (torrent search). Skipped if config.toml points [torlink] dir somewhere else.
 if ! grep -qE '^\s*dir\s*=\s*"[^"]+"' "$CONF_DIR/config.toml" 2>/dev/null; then
   if [ ! -f vendor/torlink/dist/cli.cjs ]; then

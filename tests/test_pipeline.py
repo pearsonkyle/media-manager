@@ -305,3 +305,17 @@ def test_archive_extracted_and_verified(env, tmp_path):
     assert it["state"] == "filed", it["note"]
     assert (env["movies"] / "Big Buck Bunny (2008)" / "Big Buck Bunny (2008).mkv").read_bytes() == (src / "Big.Buck.Bunny.2008.mkv").read_bytes()
     assert not d.exists(), "archives deleted after verified extraction, folder pruned"
+
+
+def test_unplayable_download_goes_to_review_and_can_still_be_filed(env, monkeypatch):
+    from app import playtest
+    monkeypatch.setattr(playtest, "problem", lambda p: "nothing plays at the start")
+    d = env["movies"] / "Big Buck Bunny"
+    mk(d, "Big Buck Bunny.mp4", 5000)
+    intent(H1, kind="movie", category="movies", title="Big Buck Bunny", year=2008)
+    hook_line(env, H1, "Big Buck Bunny", "movies", d, env["movies"])
+    run_ticks()
+    it = pipeline.item(H1)
+    assert it["state"] == "review" and "may not play" in it["note"] and (d / "Big Buck Bunny.mp4").exists()
+    asyncio.run(pipeline.apply_reviewed(H1, dict(override=dict(kind="movie", title="Big Buck Bunny", year="2008"))))
+    assert pipeline.item(H1)["state"] == "filed"
