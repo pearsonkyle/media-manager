@@ -27,7 +27,29 @@ KNOWN_BAD = [(b"MZ", "a Windows program"), (b"\x7fELF", "a Linux program"), (b"#
 
 
 # Subtitles may carry <i>, <b>, <font>. Some players render them as web pages, so nothing that runs or loads.
-ACTIVE = re.compile(r"<\s*(script|iframe|object|embed|img|svg|link|meta|style)\b|<[^>]*\bon\w+\s*=|(java|vb)script:", re.I)
+# The check is done by a single linear pass (see find_active): a plain regex over a long run of "<" without ">"
+# took minutes (O(n^2) backtracking), which a subtitle could use to stall the checker.
+_ACTIVE_TAG = re.compile(r"<\s*(script|iframe|object|embed|img|svg|link|meta|style)\b|(java|vb)script:", re.I)
+_ACTIVE_ON = re.compile(r"\bon\w+\s*=", re.I)
+
+
+def find_active(text):
+    """True if text has a tag that runs or loads, an on*= attribute inside a tag, or a javascript: URL. Linear time."""
+    if not text:
+        return False
+    if _ACTIVE_TAG.search(text):
+        return True
+    # <[^>]*\bon\w+\s*= : the nearest "<" before the on-name must come after the nearest ">"
+    lt = gt = -1
+    for m in _ACTIVE_ON.finditer(text):
+        i_lt = text.rfind("<", 0, m.start())
+        i_gt = text.rfind(">", 0, m.start())
+        if i_lt >= 0 and i_lt > i_gt:
+            return True
+    return False
+
+
+ACTIVE = re.compile(r"<\s*(script|iframe|object|embed|img|svg|link|meta|style)\b|<[^>]*\bon\w+\s*=|(java|vb)script:", re.I)  # kept for callers; find_active is linear
 # Windows Media can open web pages while it plays, or ask for a "licence" from a web page
 ASF = b"\x30\x26\xb2\x75\x8e\x66\xcf\x11"
 ASF_BAD = [(bytes.fromhex("301afb1e620bd011a39b00a0c90348f6"), "has commands that can open web pages"),
@@ -146,7 +168,7 @@ def problem(p: Path, subtitle: bool):
         return None
     t = _text(b)
     full = _text(text) or t
-    if full and ACTIVE.search(full):
+    if full and find_active(full):
         return "contains web page code"
     if full and ext in (".srt", ".vtt") and _other_text(full, *((12, 1000) if ext == ".srt" else (40, 4000))):
         return "has a block of text that isn't subtitles"

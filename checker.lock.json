@@ -1,11 +1,11 @@
 {
  "repo": "pearsonkyle/magika-safety",
- "revision": "678ff82c5d7fc9604aa7d8d19662c87dd76e5c16",
+ "revision": "980f50a3bb125ba71dce14961f2e72951a2b4088",
  "files": {
   "formats.py": {
    "path": "app/checker/formats.py",
-   "sha256": "032dcec722a5f100f15440e599c273405394ea9dfca576342f1f250149cf9a0b",
-   "installed": "37a2ac2fa16fed91635ff3f4f28b547114d5bda5231424364db1ecc5730509f8"
+   "sha256": "4af8db3de2216b3b5955a0862ada606405a615b7e2edbe22d9b55c31019626db",
+   "installed": "41da9859c503363d5c85ac395d7a0adabf66ba99de4d3fd495aadee5919b65bc"
   },
   "embedded.py": {
    "path": "app/checker/embedded.py",
@@ -24,8 +24,8 @@
   },
   "js/magika_safety.mjs": {
    "path": "frontend/src/check/magika_safety.mjs",
-   "sha256": "18b1310988c1b23352b6a06b336d4ef9dbcdb62146b7c14fc9e507bdca59f696",
-   "installed": "18b1310988c1b23352b6a06b336d4ef9dbcdb62146b7c14fc9e507bdca59f696"
+   "sha256": "3e2f8dd7fbf3b40ef3c9b6d287bf67c22d0f6f2809557d17db76687e0357e0bb",
+   "installed": "3e2f8dd7fbf3b40ef3c9b6d287bf67c22d0f6f2809557d17db76687e0357e0bb"
   },
   "js/suspect.mjs": {
    "path": "frontend/src/check/suspect.mjs",
@@ -44,13 +44,13 @@
   },
   "js/model_fp16.onnx": {
    "path": "frontend/src/check/model_fp16.onnx",
-   "sha256": "eee61b48e797e902fa105232dd43631797e1e9641ef547d730df9142b54ab46b",
-   "installed": "eee61b48e797e902fa105232dd43631797e1e9641ef547d730df9142b54ab46b"
+   "sha256": "7c67439b1a3f1e8fa786f1213fc406a36ff3e693ffa12cfceecb1203120e7942",
+   "installed": "7c67439b1a3f1e8fa786f1213fc406a36ff3e693ffa12cfceecb1203120e7942"
   },
   "NOTICE": {
    "path": "frontend/src/check/NOTICE",
-   "sha256": "59080d72e32f125c71c3424edb04ce86545f260354021de1e2d10d03bd8fa141",
-   "installed": "59080d72e32f125c71c3424edb04ce86545f260354021de1e2d10d03bd8fa141"
+   "sha256": "393a2528ddeb6e5b47cc2a63fa664992fa7af25532a960a02d2b5caa8a97d6ff",
+   "installed": "393a2528ddeb6e5b47cc2a63fa664992fa7af25532a960a02d2b5caa8a97d6ff"
   },
   "tests/samples.json": {
    "path": "tests/checker_samples.json",
