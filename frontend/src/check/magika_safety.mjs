@@ -15,7 +15,21 @@ import { suspectBlob } from "./suspect.mjs";
 
 export const MEDIA = new Set(["avi", "mp4", "mkv", "webm", "qt", "flv", "3gp", "mpegts", "mp3", "wav", "flac", "ogg", "png",
   "jpeg", "gif", "webp", "bmp", "tiff", "srt", "vtt"]);
-const WEB_CODE = /<\s*(script|iframe|object|embed|img|svg|link|meta|style)\b|<[^>]*\bon\w+\s*=|(java|vb)script:/i;
+const WEB_CODE = /<\s*(script|iframe|object|embed|img|svg|link|meta|style)\b|<[^>]*\bon\w+\s*=|(java|vb)script:/i;  // kept; webCode() is linear
+const WEB_TAG = /<\s*(script|iframe|object|embed|img|svg|link|meta|style)\b|(java|vb)script:/i;
+const WEB_ON = /\bon\w+\s*=/gi;
+// Linear-time equivalent of WEB_CODE.test: a long run of "<" without ">" used to backtrack quadratically.
+function webCode(text) {
+  if (!text) return false;
+  if (WEB_TAG.test(text)) return true;
+  let m;
+  WEB_ON.lastIndex = 0;
+  while ((m = WEB_ON.exec(text))) {
+    const iLt = text.lastIndexOf("<", m.index), iGt = text.lastIndexOf(">", m.index);
+    if (iLt >= 0 && iLt > iGt) return true;
+  }
+  return false;
+}
 // labels for things that run. A confident one overrules the format rules
 const RUNS = new Set(["pebin", "elf", "macho", "dex", "jar", "apk", "javabytecode", "lnk", "msi", "batch", "powershell", "shell", "vba", "javascript",
   "typescript", "python", "pythonbytecode", "php", "perl", "ruby", "lua", "html", "autoit", "autohotkey", "winregistry", "internetshortcut", "coff", "swf", "wasm"]);
@@ -304,7 +318,7 @@ export async function problem(blob, ext, { hidden, onProgress } = {}) {
   if (ext === ".sub" && s.startsWith("\0\0\x01\xba")) return null;
   const t = subtitleText(b);
   const full = subtitleText(await bytesOf(blob, 0, 65536 + 16 * 2 ** 20)) || t;
-  if (full && WEB_CODE.test(full)) return "contains web page code";
+  if (full && webCode(full)) return "contains web page code";
   if (full && (ext === ".srt" ? otherText(full, 12, 1000) : ext === ".vtt" && otherText(full, 40, 4000))) return "has a block of text that isn't subtitles";
   return t && SUBTITLE[ext].test(t) ? null : "doesn't contain subtitles";
 }
@@ -356,7 +370,7 @@ export async function load(ort, { model = "model_fp16.onnx", modelUrl = "./" + m
       const { offset, what } = hidden[0];
       reason = offset ? `has a ${what} hidden inside, at byte ${offset.toLocaleString("en-US")}` : `is a ${what}`;
     } else if (!allowed.has(label)) reason = `not confirmed as media (looks like: ${label})`;
-    else if ((label === "srt" || label === "vtt") && WEB_CODE.test(bin(await bytesOf(blob, 0, 16 * 2 ** 20)).replaceAll("\0", ""))) reason = "contains web page code";
+    else if ((label === "srt" || label === "vtt") && webCode(bin(await bytesOf(blob, 0, 16 * 2 ** 20)).replaceAll("\0", ""))) reason = "contains web page code";
     if (!reason && score >= 0.9 && RUNS.has(label)) reason = `looks like something that runs (${label})`;
     const s = await suspectBlob(blob, (name ?? (typeof file === "string" ? file : file.name ?? "")).split(/[/\\]/).pop());
     if (s.level === "suspected") reason = `suspected malware: ${s.signs[0].why}` + (reason ? ` (${reason})` : "");
