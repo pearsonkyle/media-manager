@@ -8,6 +8,8 @@ What happens after a download finishes.
    filter within seconds if they save into the media folders; others are left alone. The names
    can lie, so before filing, each file's bytes must match a known video or subtitle format (`app/sniff.py`). One that
    doesn't is never filed; the download goes to Review and says what the file really is.
+   The same goes for WMVs that can open web pages or use DRM, and subtitles with web code. The whole file is
+   also searched for programs and archives hidden inside it (`app/embedded.py`), about a minute for a 7 GB film.
 2. **Wait until it's settled.** qBittorrent has let go of the files and they've been unchanged for 10 s.
 3. **Identify.** Your request wins. Otherwise the file name, confirmed by TMDB (movies) or TVmaze (shows). An LLM
    may propose a title, but it must be confirmed the same way.

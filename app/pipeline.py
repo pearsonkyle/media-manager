@@ -431,7 +431,7 @@ async def process(it):
     try:
         root, ident, plan = await build(it)
         if root is not None and plan is not None and any("archives" in b for b in plan.blockers):
-            c = filing.classify(root)
+            c = await asyncio.to_thread(filing.classify, root)
             if c["archives"] and not c["videos"]:
                 ok, msg, _ = await asyncio.to_thread(filing.extract_archives, c, root)
                 if ok:
@@ -592,7 +592,7 @@ async def _rebuild(h, body):
     o = _override(body)
     root, ident, plan = await build(it, override=o)
     if root is not None and plan is not None:
-        c = filing.classify(root)
+        c = await asyncio.to_thread(filing.classify, root)
         if c["archives"] and not c["videos"]:
             ok, msg, _ = await asyncio.to_thread(filing.extract_archives, c, root)
             if ok:

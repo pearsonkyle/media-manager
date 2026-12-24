@@ -22,6 +22,6 @@ def media_bytes(name, size=1000):
     """Dummy contents that pass for the kind of file the name says (see app/sniff.py)."""
     ext = Path(name).suffix.lower()
     head = {".srt": b"1\n00:00:01,000 --> 00:00:02,000\nHi\n", ".idx": b"# VobSub index file, v7\n",
-            ".ass": b"[Script Info]\n", ".sub": b"{1}{20}Hi\n", ".mp4": b"\0\0\0\x18ftypisom",
+            ".ass": b"[Script Info]\n", ".sub": b"{1}{20}Hi\n", ".mp4": b"\0\0\0\x18ftypisom".ljust(24, b"\0") + b"\0\0\0\0mdat",
             ".avi": b"RIFF\0\0\0\0AVI "}.get(ext, b"\x1aE\xdf\xa3")
     return head.ljust(size, b"\n" if ext in (".srt", ".idx", ".ass", ".sub") else b"\0")
