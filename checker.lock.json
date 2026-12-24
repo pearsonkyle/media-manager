@@ -1,0 +1,61 @@
+{
+ "repo": "pearsonkyle/magika-safety",
+ "revision": "678ff82c5d7fc9604aa7d8d19662c87dd76e5c16",
+ "files": {
+  "formats.py": {
+   "path": "app/checker/formats.py",
+   "sha256": "032dcec722a5f100f15440e599c273405394ea9dfca576342f1f250149cf9a0b",
+   "installed": "37a2ac2fa16fed91635ff3f4f28b547114d5bda5231424364db1ecc5730509f8"
+  },
+  "embedded.py": {
+   "path": "app/checker/embedded.py",
+   "sha256": "7ee1fcb14b014d9000a6df58202daa9def2cf9f5026b1d21e0fb52f76e9adfa7",
+   "installed": "7ee1fcb14b014d9000a6df58202daa9def2cf9f5026b1d21e0fb52f76e9adfa7"
+  },
+  "suspect.py": {
+   "path": "app/checker/suspect.py",
+   "sha256": "19f6d7064182ad38ae7f093d46bc0f31fce8249f76beb8f7c89cc1be22fd1d6e",
+   "installed": "19f6d7064182ad38ae7f093d46bc0f31fce8249f76beb8f7c89cc1be22fd1d6e"
+  },
+  "suspect_rules.json": {
+   "path": "app/checker/suspect_rules.json",
+   "sha256": "a16b37449e1e2c8dd564be8bc52110988059c266456794ccc9ea1bd714ac70fa",
+   "installed": "a16b37449e1e2c8dd564be8bc52110988059c266456794ccc9ea1bd714ac70fa"
+  },
+  "js/magika_safety.mjs": {
+   "path": "frontend/src/check/magika_safety.mjs",
+   "sha256": "18b1310988c1b23352b6a06b336d4ef9dbcdb62146b7c14fc9e507bdca59f696",
+   "installed": "18b1310988c1b23352b6a06b336d4ef9dbcdb62146b7c14fc9e507bdca59f696"
+  },
+  "js/suspect.mjs": {
+   "path": "frontend/src/check/suspect.mjs",
+   "sha256": "7bdfbe899a23608c61e7957d8509fce3ef4ddfd731e5b245e4a066c2260208b8",
+   "installed": "7bdfbe899a23608c61e7957d8509fce3ef4ddfd731e5b245e4a066c2260208b8"
+  },
+  "js/suspect_rules.mjs": {
+   "path": "frontend/src/check/suspect_rules.mjs",
+   "sha256": "bb3373b403025b836413818fcc5ecdbd6f5332652b3f6fc2b57f5d330a91e63f",
+   "installed": "bb3373b403025b836413818fcc5ecdbd6f5332652b3f6fc2b57f5d330a91e63f"
+  },
+  "js/config.json": {
+   "path": "frontend/src/check/config.json",
+   "sha256": "7699c0262fe763a6bd0b03f0e4219ed602557e52caa9e8ad4cdd548d521efbdb",
+   "installed": "7699c0262fe763a6bd0b03f0e4219ed602557e52caa9e8ad4cdd548d521efbdb"
+  },
+  "js/model_fp16.onnx": {
+   "path": "frontend/src/check/model_fp16.onnx",
+   "sha256": "eee61b48e797e902fa105232dd43631797e1e9641ef547d730df9142b54ab46b",
+   "installed": "eee61b48e797e902fa105232dd43631797e1e9641ef547d730df9142b54ab46b"
+  },
+  "NOTICE": {
+   "path": "frontend/src/check/NOTICE",
+   "sha256": "59080d72e32f125c71c3424edb04ce86545f260354021de1e2d10d03bd8fa141",
+   "installed": "59080d72e32f125c71c3424edb04ce86545f260354021de1e2d10d03bd8fa141"
+  },
+  "tests/samples.json": {
+   "path": "tests/checker_samples.json",
+   "sha256": "181ae651056b2033af9cf20877cf27891b9694e08485d4af717693ceb36299f0",
+   "installed": "181ae651056b2033af9cf20877cf27891b9694e08485d4af717693ceb36299f0"
+  }
+ }
+}

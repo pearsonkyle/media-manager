@@ -2,7 +2,7 @@ magika-safety is a modified version of Magika (https://github.com/google/magika)
 Copyright Google LLC, licensed under the Apache License 2.0.
 
 Changes: two outputs ("avi", "unknown") were added to the last layer of model/model.onnx and to the label list in
-model/config.min.json. All original weights are unchanged. embedded.py, formats.py, magika_safety.py, js/ and train/ are new. The models in js/
+model/config.min.json. All original weights are unchanged. embedded.py, formats.py, magika_safety.py, suspect.py, suspect_rules.json, benchmark/, tests/, js/ and train/ are new. The models in js/
 are compressed copies of model/model.onnx.
 
 This project is not affiliated with or endorsed by Google.

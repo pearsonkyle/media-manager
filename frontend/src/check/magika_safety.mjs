@@ -4,12 +4,14 @@
 //   import { load } from "./magika_safety.mjs";
 //   const { check } = await load(ort);
 //   const r = await check(file);            // File or Blob. In Node: check("path/to/film.mkv")
-//   r.ok, r.label, r.score, r.hidden, r.reason
+//   r.ok, r.label, r.score, r.hidden, r.reason, r.risk, r.signs
 //
 // Same checks as magika_safety.py: format rules for the file's extension, a search of the whole file for programs, archives
 // and unexplained data, and the patched Magika model. Files are read in pieces and never leave the device.
 //
 // With a bundler, or to host the files elsewhere: load(ort, { modelUrl, configUrl }).
+
+import { suspectBlob } from "./suspect.mjs";
 
 export const MEDIA = new Set(["avi", "mp4", "mkv", "webm", "qt", "flv", "3gp", "mpegts", "mp3", "wav", "flac", "ogg", "png",
   "jpeg", "gif", "webp", "bmp", "tiff", "srt", "vtt"]);
@@ -356,7 +358,9 @@ export async function load(ort, { model = "model_fp16.onnx", modelUrl = "./" + m
     } else if (!allowed.has(label)) reason = `not confirmed as media (looks like: ${label})`;
     else if ((label === "srt" || label === "vtt") && WEB_CODE.test(bin(await bytesOf(blob, 0, 16 * 2 ** 20)).replaceAll("\0", ""))) reason = "contains web page code";
     if (!reason && score >= 0.9 && RUNS.has(label)) reason = `looks like something that runs (${label})`;
-    return { ok: !reason, label, score, hidden, reason: reason || "clean" };
+    const s = await suspectBlob(blob, (name ?? (typeof file === "string" ? file : file.name ?? "")).split(/[/\\]/).pop());
+    if (s.level === "suspected") reason = `suspected malware: ${s.signs[0].why}` + (reason ? ` (${reason})` : "");
+    return { ok: !reason, label, score, hidden, reason: reason || "clean", risk: s.level, signs: s.signs };
   }
   return { check, identify };
 }
